@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DOMECS · Harbor Authority</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="eyebrow">DOMECS exemplar #2</p>
+        <h1>Harbor Authority</h1>
+        <p class="dek">
+          A port-management sim with thousands of invisible cargo entities, sampled DOM rendering,
+          adjustable time scale, and snapshot autosave pressure.
+        </p>
+      </div>
+      <nav class="controls" aria-label="Simulation controls">
+        <button data-speed="0">Pause</button>
+        <button data-speed="1">1×</button>
+        <button data-speed="4">4×</button>
+        <button data-speed="16">16×</button>
+        <button data-speed="64">64×</button>
+        <button id="manual-arrival">+ priority ship</button>
+        <button id="autosave">snapshot</button>
+      </nav>
+    </header>
+
+    <main>
+      <aside class="panel berths" aria-label="Berths">
+        <h2>Berths</h2>
+        <div id="berth-list"></div>
+      </aside>
+
+      <section class="viewport" aria-label="Focused berth viewport">
+        <div id="map"></div>
+        <footer id="chrome"></footer>
+      </section>
+
+      <aside class="panel hud" aria-label="Harbor HUD">
+        <h2>Operations</h2>
+        <div id="stats"></div>
+        <div id="manifest" class="manifest"></div>
+        <p class="hint">
+          Hotkeys: <kbd>Space</kbd> pause, <kbd>1</kbd>/<kbd>4</kbd>/<kbd>6</kbd> speed,
+          <kbd>←</kbd>/<kbd>→</kbd> berth, <kbd>A</kbd> arrival, <kbd>S</kbd> snapshot.
+        </p>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
