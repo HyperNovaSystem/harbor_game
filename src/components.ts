@@ -1,4 +1,4 @@
-import { defineComponent } from 'domecs'
+import { defineComponent } from '@domecs/core'
 
 export type BerthState = 'open' | 'reserved' | 'docked'
 export type ShipState = 'approaching' | 'waiting' | 'docked' | 'departed'
