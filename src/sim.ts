@@ -146,8 +146,8 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
     const waiting = countShips((s) => s.state === 'waiting' || s.state === 'approaching')
     if (waiting >= h.maxWaitingShips) return
     const p = (h.shipArrivalRatePerMinute / 60) * world.time.scaledDelta
-    if (world.rand.next() < p) {
-      spawnShip(jitteredContainers(h.containersPerShip), Math.floor(world.rand.next() * 8))
+    if (world.rand.uniform() < p) {
+      spawnShip(jitteredContainers(h.containersPerShip), Math.floor(world.rand.uniform() * 8));
       bumpStats((stats) => { stats.totalArrivals += 1 })
     }
   })
@@ -243,7 +243,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
         worker.state = 'hauling'
         worker.containerId = cid
         worker.berthId = container.berthId
-        worker.timer = h.yardToWarehouseSec * (0.7 + world.rand.next() * 0.6)
+        worker.timer = h.yardToWarehouseSec * (0.7 + world.rand.uniform() * 0.6);
         world.markChanged(wid, Worker)
       }
       if (worker.state !== 'hauling') continue
@@ -320,7 +320,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
     if (!last) return
     world.setScale(clamp(last.scale, 0, 64))
     bumpStats((stats) => { stats.eventsHandled += ctx.events.of(SetSpeedEvent).length })
-  })
+  });
 
   world.system('focus-berth', { schedule: 'event', triggers: [FocusBerthEvent] }, (ctx) => {
     const last = ctx.events.of(FocusBerthEvent).at(-1)
@@ -331,7 +331,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
     world.markChanged(harborId, Viewport)
     refreshVisibility()
     bumpStats((stats) => { stats.eventsHandled += ctx.events.of(FocusBerthEvent).length })
-  })
+  });
 
   world.system('manual-arrivals', { schedule: 'event', triggers: [ManualShipArrivalEvent] }, (ctx) => {
     const events = ctx.events.of(ManualShipArrivalEvent)
@@ -343,7 +343,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
       stats.totalArrivals += events.length
       stats.eventsHandled += events.length
     })
-  })
+  });
 
   world.system('autosave', { schedule: 'tick', priority: 100 }, () => {
     const h = world.getComponent(harborId, Harbor)
@@ -361,7 +361,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
     if (ctx.events.of(AutosaveRequestedEvent).length === 0) return
     doAutosave()
     bumpStats((stats) => { stats.eventsHandled += ctx.events.of(AutosaveRequestedEvent).length })
-  })
+  });
 
   world.system('autosave-completed-stats', { schedule: 'event', triggers: [AutosaveCompletedEvent] }, (ctx) => {
     const last = ctx.events.of(AutosaveCompletedEvent).at(-1)
@@ -371,7 +371,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
       stats.lastAutosaveTick = last.tick
       stats.eventsHandled += ctx.events.of(AutosaveCompletedEvent).length
     })
-  })
+  });
 
   function spawnShip(load: number, priority: number): number {
     const shipId = world.spawn([
@@ -558,7 +558,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
   }
 
   function jitteredContainers(mean: number): number {
-    const jitter = 0.65 + world.rand.next() * 0.7
+    const jitter = 0.65 + world.rand.uniform() * 0.7;
     return Math.max(1, Math.round(mean * jitter))
   }
 

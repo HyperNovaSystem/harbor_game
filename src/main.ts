@@ -38,7 +38,7 @@ world.use(createInputPlugin({ preventDefaultKeys: true }))
 const harborView = defineView({
   slot: 'map',
   query: Has(Visible),
-  changedOn: [Visible, Position, Berth, Ship, Container, Crane, Warehouse],
+  changedOn: { mode: 'explicit', types: [Visible, Position, Berth, Ship, Container, Crane, Warehouse] },
   create(e) {
     const el = document.createElement('div')
     el.className = 'entity'
@@ -46,12 +46,13 @@ const harborView = defineView({
     return el
   },
   update(el, e) { paintEntity(el, e) },
-})
+});
 
-mountDOM(world, {
+const mounted = mountDOM(world, {
   slots: { map },
   views: [harborView],
-})
+});
+if (!mounted.ok) throw new Error(`mountDOM failed: ${JSON.stringify(mounted.error)}`)
 
 for (const button of speedButtons) {
   button.addEventListener('click', () => {
@@ -99,7 +100,7 @@ paintStats()
 paintManifest()
 paintChrome()
 paintSpeedButtons()
-world.start({ dtClampMs: 50 })
+world.startLoop({ dtClampMs: 50 })
 
 function paintEntity(el: HTMLElement, e: EntityView): void {
   const visible = world.getComponent(e.id, Visible)
