@@ -1,8 +1,9 @@
-import { Has, type EntityView } from '@domecs/core'
+import { Has, describeError, type EntityView } from '@domecs/core'
 import { defineView, mountDOM } from '@domecs/dom'
 import { createInputPlugin } from '@domecs/input'
+import { createLocalStorageStorage, load } from '@domecs/persist'
 import {
-  AutosaveCompletedEvent,
+  AutosaveFailedEvent,
   AutosaveRequestedEvent,
   Berth,
   Container,
@@ -25,12 +26,16 @@ const map = must('map')
 const berthList = must('berth-list')
 const statsEl = must('stats')
 const manifestEl = must('manifest')
+const messageEl = must('message')
 const chrome = must('chrome')
 const speedButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-speed]'))
 const arrivalButton = must('manual-arrival') as HTMLButtonElement
 const autosaveButton = must('autosave') as HTMLButtonElement
 
-const refs = createHarbor({})
+// Prefix keeps every slot under the app's existing localStorage namespace
+// (the 'autosave' slot lands at 'harbor-authority:autosave').
+const storage = createLocalStorageStorage('harbor-authority:')
+const refs = createHarbor({ storage })
 const { world, harborId } = refs
 
 world.use(createInputPlugin({ preventDefaultKeys: true }))
@@ -68,8 +73,13 @@ arrivalButton.addEventListener('click', () => {
 
 autosaveButton.addEventListener('click', () => world.emit(AutosaveRequestedEvent, {}))
 
-world.on(AutosaveCompletedEvent, (event) => {
-  localStorage.setItem('harbor-authority:lastAutosave', JSON.stringify(event))
+// The save envelope itself carries the autosave metadata (tick + savedAt),
+// so the old raw `localStorage.setItem('harbor-authority:lastAutosave', …)`
+// side-channel is gone — nothing ever read it back. Failures (quota,
+// private mode) surface here as a user-visible message instead of an
+// uncaught throw inside the event handler.
+world.on(AutosaveFailedEvent, (event) => {
+  showMessage(`Autosave failed (tick ${event.tick}): ${event.message}`)
 })
 
 world.system('browser-hotkeys', { schedule: 'tick' }, () => {
@@ -93,6 +103,8 @@ world.signals.tickEnd.subscribe(() => {
   paintChrome()
   paintSpeedButtons()
 })
+
+restoreAutosave()
 
 world.step(0)
 paintBerthList()
@@ -184,6 +196,34 @@ function paintSpeedButtons(): void {
   for (const button of speedButtons) {
     button.classList.toggle('active', Number(button.dataset.speed) === world.time.scale)
   }
+}
+
+function restoreAutosave(): void {
+  // A missing slot reads as ok(null) — the normal first run; stay quiet.
+  const probe = storage.read('autosave')
+  if (!probe.ok) {
+    showMessage(`Save storage unavailable: ${describeError(probe.error)}`)
+    return
+  }
+  if (probe.value === null) return
+  const restored = load(world, storage, 'autosave')
+  if (!restored.ok) {
+    showMessage(`Could not restore autosave — starting fresh. ${describeError(restored.error)}`)
+    return
+  }
+  // restore() drops transient components (Viewport, Visible) by design;
+  // re-seat the UI focus state so the viewport systems keep working, then
+  // refocus to rebuild the Visible sample.
+  if (!world.has(harborId, Viewport)) {
+    world.addComponent(harborId, Viewport, Viewport.create({ focusedBerth: 0 }))
+  }
+  world.emit(FocusBerthEvent, { index: 0 })
+}
+
+function showMessage(text: string): void {
+  console.error(`[harbor] ${text}`)
+  messageEl.textContent = text
+  messageEl.hidden = false
 }
 
 function shiftFocus(delta: number): void {

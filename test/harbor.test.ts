@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { Has } from '@domecs/core'
+import { Has, err, normalizeCause, ok } from '@domecs/core'
+import { createMemoryStorage, load, type Storage } from '@domecs/persist'
 import {
+  AutosaveCompletedEvent,
+  AutosaveFailedEvent,
   AutosaveRequestedEvent,
   Berth,
   Container,
@@ -152,6 +155,117 @@ describe('Harbor Authority exemplar', () => {
     expect(serialized).not.toContain('Viewport')
     expect(serialized).toContain('Container')
     expect(serialized).toContain('Ship')
+  })
+
+  it('persists the autosave to the injected storage and loads it back (round-trip)', () => {
+    const storage = createMemoryStorage()
+    const opts = {
+      seed: 9,
+      berthCount: 2,
+      warehouseCount: 2,
+      craneCount: 2,
+      workerCount: 4,
+      shipCount: 3,
+      containerCount: 18,
+      shipArrivalRatePerMinute: 0,
+      autosaveEverySec: 9999,
+      headless: true,
+    }
+    const refs = createHarbor({ ...opts, storage })
+    refs.world.step(1) // let cranes/workers move some containers first
+    refs.world.emit(AutosaveRequestedEvent, {})
+    refs.world.step(1 / 60) // performs the save
+
+    const raw = storage.read('autosave')
+    expect(raw.ok).toBe(true)
+    if (!raw.ok || raw.value === null) throw new Error('autosave slot missing after save')
+    const envelope = JSON.parse(raw.value) as {
+      tick: number
+      seed: number[]
+      entities: unknown[]
+      meta: { savedAt: number; tick: number }
+    }
+    expect(typeof envelope.meta.savedAt).toBe('number')
+    expect(envelope.meta.tick).toBe(envelope.tick)
+
+    const restoredRefs = createHarbor({ ...opts, storage: createMemoryStorage() })
+    const result = load(restoredRefs.world, storage, 'autosave')
+    expect(result.ok).toBe(true)
+    const restored = restoredRefs.world.snapshot()
+    expect(restored.tick).toBe(envelope.tick)
+    expect(restored.seed).toEqual(envelope.seed)
+    expect(restored.entities).toEqual(envelope.entities)
+  })
+
+  it('treats a missing autosave slot as a normal first run', () => {
+    const storage = createMemoryStorage()
+    // What the browser boot probe sees on first run: ok(null), not an error.
+    const probe = storage.read('autosave')
+    expect(probe.ok).toBe(true)
+    if (probe.ok) expect(probe.value).toBeNull()
+
+    const refs = createHarbor({
+      seed: 10,
+      berthCount: 1,
+      warehouseCount: 1,
+      craneCount: 1,
+      workerCount: 0,
+      shipCount: 1,
+      containerCount: 4,
+      shipArrivalRatePerMinute: 0,
+      headless: true,
+      storage,
+    })
+    // Even calling load() on the empty slot must not throw, must report a
+    // Result error, and must leave the freshly built world untouched.
+    const before = JSON.stringify(refs.world.snapshot())
+    const result = load(refs.world, storage, 'autosave')
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.kind).toBe('persist_io')
+    expect(JSON.stringify(refs.world.snapshot())).toBe(before)
+    expect(() => refs.world.step(1 / 60)).not.toThrow()
+  })
+
+  it('surfaces autosave failures as an event instead of throwing (quota pressure)', () => {
+    const quotaError = new Error('QuotaExceededError: localStorage quota exceeded')
+    const failingStorage: Storage = {
+      read: () => ok(null),
+      write: () => err({ kind: 'persist_io', op: 'save', cause: normalizeCause(quotaError), retryable: true }),
+      remove: () => ok(undefined),
+      list: () => ok([]),
+    }
+    const refs = createHarbor({
+      seed: 11,
+      berthCount: 1,
+      warehouseCount: 1,
+      craneCount: 1,
+      workerCount: 0,
+      shipCount: 1,
+      containerCount: 4,
+      shipArrivalRatePerMinute: 0,
+      autosaveEverySec: 0, // disable the periodic path; test the requested path
+      headless: true,
+      storage: failingStorage,
+    })
+    const failed: Array<{ message: string; tick: number }> = []
+    const completed: Array<{ bytes: number; tick: number }> = []
+    refs.world.on(AutosaveFailedEvent, (e) => failed.push(e))
+    refs.world.on(AutosaveCompletedEvent, (e) => completed.push(e))
+
+    refs.world.emit(AutosaveRequestedEvent, {})
+    expect(() => {
+      refs.world.step(1 / 60)
+      refs.world.step(1 / 60)
+    }).not.toThrow()
+
+    expect(completed).toHaveLength(0)
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.message).toContain('QuotaExceededError')
+    const stats = refs.world.getComponent(refs.harborId, Stats)!
+    expect(stats.lastAutosaveBytes).toBe(0)
+    // The failed attempt's tick is recorded so the periodic scheduler waits a
+    // full autosave interval before retrying, instead of retrying every tick.
+    expect(stats.lastAutosaveTick).toBe(failed[0]!.tick)
   })
 
   it('frees berths when ships finish unloading', () => {

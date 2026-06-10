@@ -20,7 +20,8 @@
   "dependencies": {
     "@domecs/core": "file:../domecs/packages/domecs",
     "@domecs/dom": "file:../domecs/packages/domecs-dom",
-    "@domecs/input": "file:../domecs/packages/domecs-input"
+    "@domecs/input": "file:../domecs/packages/domecs-input",
+    "@domecs/persist": "file:../domecs/packages/domecs-persist"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",

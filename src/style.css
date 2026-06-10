@@ -157,6 +157,15 @@ main {
 .stat strong { font-size: 1.15rem; }
 .manifest { margin-top: 1rem; color: #c2d9e3; }
 .manifest ul { padding-left: 1rem; }
+.message {
+  margin-top: 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #f4c660;
+  border-radius: 0.5rem;
+  color: #ffe7a4;
+  background: rgba(92, 64, 16, 0.35);
+  line-height: 1.4;
+}
 .hint { margin-top: 1rem; color: #91adba; line-height: 1.5; }
 kbd { background: rgba(255,255,255,0.1); border-radius: 0.25rem; padding: 0.05rem 0.28rem; }
 

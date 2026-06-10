@@ -2,9 +2,11 @@ import {
   Has,
   createWorld,
   defineEvent,
+  describeError,
   entry,
   type World,
 } from '@domecs/core'
+import { createMemoryStorage, save, type Storage } from '@domecs/persist'
 import {
   Berth,
   Container,
@@ -45,6 +47,12 @@ export interface HarborOptions {
   yardToWarehouseSec?: number
   deliveryRatePerSec?: number
   headless?: boolean
+  /**
+   * Persistence backend for the `autosave` slot. Defaults to an in-memory
+   * store (tests, headless runs); the browser shell injects a
+   * localStorage-backed one.
+   */
+  storage?: Storage
 }
 
 export const SetSpeedEvent = defineEvent<{ scale: number }>('SetSpeed')
@@ -52,6 +60,7 @@ export const FocusBerthEvent = defineEvent<{ index: number }>('FocusBerth')
 export const ManualShipArrivalEvent = defineEvent<{ containers?: number; priority?: number }>('ManualShipArrival')
 export const AutosaveRequestedEvent = defineEvent<Record<string, never>>('AutosaveRequested')
 export const AutosaveCompletedEvent = defineEvent<{ bytes: number; tick: number }>('AutosaveCompleted')
+export const AutosaveFailedEvent = defineEvent<{ message: string; tick: number }>('AutosaveFailed')
 
 const DEFAULT_SHIPS = 200
 const DEFAULT_CONTAINERS = 5_000
@@ -64,6 +73,7 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
   const shipCount = options.shipCount ?? DEFAULT_SHIPS
   const containerCount = options.containerCount ?? DEFAULT_CONTAINERS
   const containersPerShip = options.containersPerShip ?? Math.max(1, Math.ceil(containerCount / Math.max(1, shipCount)))
+  const storage = options.storage ?? createMemoryStorage()
 
   const world = createWorld({
     seed: options.seed ?? 0x0ceb00da,
@@ -373,6 +383,18 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
     })
   });
 
+  world.system('autosave-failed-stats', { schedule: 'event', triggers: [AutosaveFailedEvent] }, (ctx) => {
+    const last = ctx.events.of(AutosaveFailedEvent).at(-1)
+    if (!last) return
+    bumpStats((stats) => {
+      // Record the attempt tick so the periodic scheduler waits a full
+      // autosave interval before retrying, instead of re-attempting a
+      // failing backend (e.g. exhausted localStorage quota) every tick.
+      stats.lastAutosaveTick = last.tick
+      stats.eventsHandled += ctx.events.of(AutosaveFailedEvent).length
+    })
+  });
+
   function spawnShip(load: number, priority: number): number {
     const shipId = world.spawn([
       entry(Ship, Ship.create({
@@ -463,8 +485,17 @@ export function createHarbor(options: HarborOptions = {}): HarborRefs {
   }
 
   function doAutosave(): void {
-    const json = JSON.stringify(world.snapshot())
-    world.emit(AutosaveCompletedEvent, { bytes: json.length, tick: world.time.tick })
+    const tick = world.time.tick
+    // Stat only: this approximates (does not equal) the stored envelope
+    // size — save() wraps the snapshot in an envelope with injected meta
+    // (savedAt + our tick), so the persisted payload is slightly larger.
+    const bytes = JSON.stringify(world.snapshot()).length
+    const result = save(world, storage, 'autosave', { meta: { tick } })
+    if (!result.ok) {
+      world.emit(AutosaveFailedEvent, { message: describeError(result.error), tick })
+      return
+    }
+    world.emit(AutosaveCompletedEvent, { bytes, tick })
   }
 
   function refreshStats(): void {
