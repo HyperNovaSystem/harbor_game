@@ -3,53 +3,59 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>DOMECS · Harbor Authority</title>
+    <meta name="color-scheme" content="dark" />
+    <title>Harbor Authority · a DOMECS port</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2382f7c0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 0v15m-8-7a8 8 0 0 0 16 0M8 10h8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <header>
-      <div>
-        <p class="eyebrow">DOMECS exemplar #2</p>
-        <h1>Harbor Authority</h1>
-        <p class="dek">
-          A port-management sim with thousands of invisible cargo entities, sampled DOM rendering,
-          adjustable time scale, and snapshot autosave pressure.
-        </p>
+    <header id="topbar">
+      <div class="brand">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 0v15m-8-7a8 8 0 0 0 16 0M8 10h8" /></svg>
+        <div>
+          <h1>Harbor Authority</h1>
+          <p id="port-name"></p>
+        </div>
       </div>
-      <nav class="controls" aria-label="Simulation controls">
-        <button data-speed="0">Pause</button>
-        <button data-speed="1">1×</button>
-        <button data-speed="4">4×</button>
-        <button data-speed="16">16×</button>
-        <button data-speed="64">64×</button>
-        <button id="manual-arrival">+ priority ship</button>
-        <button id="autosave">snapshot</button>
-      </nav>
+      <div id="hud" class="hud" aria-live="off"></div>
+      <nav id="speed" class="speed" aria-label="Time controls"></nav>
+      <nav id="menu" class="menu" aria-label="Game"></nav>
     </header>
 
     <main>
-      <aside class="panel berths" aria-label="Berths">
-        <h2>Berths</h2>
-        <div id="berth-list"></div>
+      <aside id="left">
+        <section class="panel">
+          <h2>Roadstead <span class="count" id="roadstead-count">0</span></h2>
+          <div id="roadstead" class="list"></div>
+          <p id="roadstead-more" class="hint"></p>
+        </section>
+        <section class="panel offers-panel">
+          <h2>Rush charters</h2>
+          <div id="offers" class="list"></div>
+          <p class="hint only-empty">Lines offer charters once the harbour licence is won.</p>
+        </section>
       </aside>
 
-      <section class="viewport" aria-label="Focused berth viewport">
-        <div id="map"></div>
-        <footer id="chrome"></footer>
+      <section id="center">
+        <div id="stage-wrap"><div id="stage" role="img" aria-label="Berth view"></div></div>
+        <div id="quay" aria-label="Quay overview"></div>
       </section>
 
-      <aside class="panel hud" aria-label="Harbor HUD">
-        <h2>Operations</h2>
-        <div id="stats"></div>
-        <div id="manifest" class="manifest"></div>
-        <p id="message" class="message" role="alert" hidden></p>
-        <p class="hint">
-          Hotkeys: <kbd>Space</kbd> pause, <kbd>1</kbd>/<kbd>4</kbd>/<kbd>6</kbd> speed,
-          <kbd>←</kbd>/<kbd>→</kbd> berth, <kbd>A</kbd> arrival, <kbd>S</kbd> snapshot.
-        </p>
+      <aside id="right">
+        <nav id="tabs" class="tabs" aria-label="Panels"></nav>
+        <div id="panel"></div>
       </aside>
     </main>
 
-    <script type="module" src="./src/main.ts"></script>
+    <footer id="status">
+      <span id="status-sim"></span>
+      <span id="status-loop"></span>
+      <span class="credit">DOMECS exemplar #2 · every box is an entity; only the focused berth is drawn</span>
+    </footer>
+
+    <div id="toasts" aria-live="polite"></div>
+    <div id="modal" class="modal" hidden></div>
+
+    <script type="module" src="./src/ui/main.ts"></script>
   </body>
 </html>
