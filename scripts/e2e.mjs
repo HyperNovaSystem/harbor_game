@@ -10,6 +10,7 @@
 // screenshots of each stage.
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
 const PORT = Number(process.env.E2E_PORT ?? 4174)
@@ -18,12 +19,24 @@ const shotsAt = process.argv.indexOf('--shots')
 const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null
 if (shots) mkdirSync(shots, { recursive: true })
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+// Anything already answering on the port would be tested in place of this build.
+if (await fetch(URL).then(() => true, () => false)) {
+  throw new Error(`Something is already serving ${URL}: stop it, or set E2E_PORT.`)
+}
+// vite itself, not through npx: killing npx would leave its vite child serving the port.
+// (globalThis.URL, because URL in this file is the page's address.)
+const vite = fileURLToPath(new globalThis.URL('../node_modules/vite/bin/vite.js', import.meta.url))
+const server = spawn(process.execPath, [vite, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
   stdio: 'ignore',
+})
+let exited = null
+server.on('exit', (code) => {
+  exited = code
 })
 const stop = () => server.kill()
 process.on('exit', stop)
 for (let i = 0; ; i++) {
+  if (exited !== null) throw new Error(`vite preview exited (${exited}) before it was up — run "npm run build" first`)
   try {
     if ((await fetch(URL)).ok) break
   } catch {
