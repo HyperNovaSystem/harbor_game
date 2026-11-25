@@ -14,7 +14,7 @@ Record every deficiency where the fault actually lives:
   (API, DX, docs, performance, or an engine/renderer bug surfaced here) →
   **`../domecs/doc/FINDINGS_harbor.md`** in the engine repo. One file per app,
   so engine maintainers triage all app-surfaced findings together; the curated
-  cross-app synthesis in `../domecs/FINDINGS.md` draws from these.
+  cross-app synthesis in `../domecs/plan/FINDINGS.md` draws from these.
 
 When in doubt, fix-location decides: if the fix would land in `@domecs/*`, it is
 an engine finding.

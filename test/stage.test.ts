@@ -5,6 +5,7 @@ import {
   COMMANDS,
   Container,
   Crane,
+  FIXED_STEP,
   Focus,
   FocusBerth,
   GANG,
@@ -14,6 +15,7 @@ import {
   MIN,
   OnStage,
   STAGE_CARRIERS,
+  STEP_HZ,
   SetSpeed,
   Ship,
   Stats,
@@ -71,7 +73,7 @@ describe('selective rendering', () => {
     expect(h.sim.now()).toBe(now)
     h.act(SetSpeed, { scale: 1 })
     h.world.step(1)
-    expect(h.sim.now()).toBe(now + 15)
+    expect(h.sim.now()).toBe(now + STEP_HZ)
   })
 
   it('renders about 300 of the 20,000 entities of a hub port', () => {
@@ -127,7 +129,7 @@ describe('commands at the boundary', () => {
   it('handles a burst of 2,000 commands in one tick without dropping one', () => {
     const h = createHarbor({ scenario: 'bare', sandbox: true, berths: [1] })
     for (let i = 0; i < 2_000; i++) h.world.emit(SummonShip, { teu: 2 })
-    h.world.step(1 / 15)
+    h.world.step(FIXED_STEP)
     expect(h.port(Stats).commands).toBe(2_000)
     expect(h.shipIds).toHaveLength(2_000)
     expect(h.containerIds).toHaveLength(4_000)
@@ -150,7 +152,7 @@ describe('commands at the boundary', () => {
     expect(h.craneIds).toHaveLength(cranes + 1)
     expect(bridge.act('BuyCrane', { berth: '1' }).accepted).toBe(false)
     expect(bridge.act('BuyKrane', { berth: 1 }).accepted).toBe(false)
-    bridge.step(HOUR / 15)
+    bridge.step(HOUR / STEP_HZ)
     expect(h.sim.now()).toBeGreaterThan(6 * HOUR)
   })
 })

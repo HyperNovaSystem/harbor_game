@@ -23,8 +23,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # domecs tag the @domecs/* file: deps are built against. Bump deliberately.
-  DOMECS_REF: v2.0.0
+  # The domecs commit the @domecs/* file: deps are built against. Bump deliberately.
+  # This is main at 2.3.0 (no tag yet): the game needs 2.1's own RNG streams and
+  # branches, 2.2's cross-entity rules and 2.3's transient resources.
+  DOMECS_REF: 9ccde40d787b24b6eb92dc9f0e5741874b835be8
 
 jobs:
   build:

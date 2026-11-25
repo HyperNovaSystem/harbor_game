@@ -76,6 +76,26 @@ export function cmd(type: string, payload: Record<string, unknown> = {}): string
   return `data-cmd="${esc(JSON.stringify({ type, payload }))}"`
 }
 
+/** One path per series, all drawn to the same scale, in a `w`×`h` box. */
+export function sparklines(series: ReadonlyArray<readonly number[]>, w: number, h: number): string[] {
+  let lo = Infinity
+  let hi = -Infinity
+  for (const values of series) {
+    for (const v of values) {
+      lo = Math.min(lo, v)
+      hi = Math.max(hi, v)
+    }
+  }
+  const span = hi - lo || 1
+  return series.map((values) => {
+    if (values.length < 2) return ''
+    const step = w / (values.length - 1)
+    return values
+      .map((v, i) => `${i === 0 ? 'M' : 'L'}${(i * step).toFixed(1)},${(h - 2 - ((v - lo) / span) * (h - 4)).toFixed(1)}`)
+      .join(' ')
+  })
+}
+
 /** A sparkline path over `values`, in a `w`×`h` box. */
 export function sparkline(values: readonly number[], w: number, h: number): string {
   if (values.length < 2) return ''

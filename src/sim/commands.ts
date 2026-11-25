@@ -25,7 +25,6 @@ import {
   Gate,
   Hire,
   Labor,
-  Ledger,
   MoveCrane,
   Offer,
   Orders,
@@ -72,9 +71,6 @@ import {
   ORDERS,
   RAIL_COST,
   REEFER,
-  REPAIR_COST,
-  REPAIR_STEPS,
-  SERVICE_COST,
   SERVICE_STEPS,
   SEVERANCE,
   SHIP_CLASSES,
@@ -93,9 +89,9 @@ import {
 } from './data.js'
 import type { Sim } from './sim.js'
 import { MIN } from './time.js'
+import { atRest, cannotAfford, releaseGang as releaseCraneGang, rushRepair, serviceCrane } from './works.js'
 import { emptyYard, resizeYard } from './yard.js'
 
-const money = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`
 const isIndex = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
 export function registerCommands(sim: Sim): void {
@@ -117,10 +113,10 @@ export function registerCommands(sim: Sim): void {
   }
 
   /** Pay for something up front. Purchases never dip into the overdraft. */
-  const spend = (name: string, cost: number, key: MoneyKey, quiet = false): boolean => {
-    const cash = sim.port(Ledger).cash
-    if (cash < cost) {
-      sim.reject(name, `Not enough cash: ${money(cost)} needed, ${money(Math.max(0, cash))} in hand.`, quiet)
+  const spend = (name: string, cost: number, key: MoneyKey): boolean => {
+    const broke = cannotAfford(sim, cost)
+    if (broke) {
+      sim.reject(name, broke)
       return false
     }
     sim.post(key, cost)
@@ -131,16 +127,7 @@ export function registerCommands(sim: Sim): void {
     for (const e of sim.cranes.entities) if (e.Crane.berth === berth) n++
     return n
   }
-  const releaseGang = (craneId: Entity): void => {
-    const crane = world.getComponent(craneId, Crane)
-    if (!crane || crane.gang.length === 0) return
-    sim.port(Labor).gangs -= crane.gang.length
-    for (const worker of crane.gang) sim.idleWorker(worker)
-    crane.gang.length = 0
-  }
-  /** A crane that is not in the middle of anything. */
-  const atRest = (state: string): boolean =>
-    state === 'idle' || state === 'blocked' || state === 'unmanned' || state === 'stowed'
+  const releaseGang = (craneId: Entity): void => releaseCraneGang(sim, craneId)
 
   command(SetSpeed, ({ scale }) => {
     if (typeof scale !== 'number' || !Number.isFinite(scale)) return sim.reject('SetSpeed', 'Speed must be a number.')
@@ -257,31 +244,14 @@ export function registerCommands(sim: Sim): void {
     world.markChanged(craneId, Crane)
   })
 
-  command(ServiceCrane, ({ crane: craneId, auto }) => {
-    const quiet = auto === true
-    const crane = isIndex(craneId) ? world.getComponent(craneId, Crane) : undefined
-    if (!crane) return sim.reject('ServiceCrane', 'No such crane.', quiet)
-    crane.ordered = false
-    if (!atRest(crane.state)) return sim.reject('ServiceCrane', `Crane ${crane.index + 1} is busy.`, quiet)
-    if (crane.condition >= 0.999) return sim.reject('ServiceCrane', `Crane ${crane.index + 1} needs no service.`, quiet)
-    if (!spend('ServiceCrane', SERVICE_COST, 'repairs', quiet)) return
-    releaseGang(craneId)
-    crane.state = 'service'
-    crane.until = sim.now() + SERVICE_STEPS
-    world.markChanged(craneId, Crane)
+  command(ServiceCrane, ({ crane: craneId }) => {
+    const refused = isIndex(craneId) ? serviceCrane(sim, craneId) : 'No such crane.'
+    if (refused) sim.reject('ServiceCrane', refused)
   })
 
-  command(RepairCrane, ({ crane: craneId, auto }) => {
-    const quiet = auto === true
-    const crane = isIndex(craneId) ? world.getComponent(craneId, Crane) : undefined
-    if (!crane) return sim.reject('RepairCrane', 'No such crane.', quiet)
-    crane.ordered = false
-    if (crane.state !== 'broken') return sim.reject('RepairCrane', `Crane ${crane.index + 1} is not broken.`, quiet)
-    const rushed = sim.now() + REPAIR_STEPS
-    if (crane.until <= rushed) return sim.reject('RepairCrane', 'The works crew is already on it.', quiet)
-    if (!spend('RepairCrane', REPAIR_COST, 'repairs', quiet)) return
-    crane.until = rushed
-    world.markChanged(craneId, Crane)
+  command(RepairCrane, ({ crane: craneId }) => {
+    const refused = isIndex(craneId) ? rushRepair(sim, craneId) : 'No such crane.'
+    if (refused) sim.reject('RepairCrane', refused)
   })
 
   command(BuildBerth, ({ berth: index }) => {

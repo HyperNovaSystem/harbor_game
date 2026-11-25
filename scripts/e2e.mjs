@@ -1,0 +1,265 @@
+// End-to-end check of the built game in headless Chromium: `npm run e2e`.
+//
+// Serves dist/ with `vite preview`, plays through the interface as a person
+// would — buttons, refusals, berth promises, hotkeys, tooltips, the outlook,
+// save and reload, the deputy, a new game — and exits non-zero if any check
+// fails or the page logs an error.
+//
+// Needs a Chromium that playwright-core can find (`npx playwright-core install
+// chromium`), or CHROMIUM_PATH pointing at one. `--shots <dir>` keeps
+// screenshots of each stage.
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+
+const PORT = Number(process.env.E2E_PORT ?? 4174)
+const URL = `http://127.0.0.1:${PORT}/`
+const shotsAt = process.argv.indexOf('--shots')
+const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null
+if (shots) mkdirSync(shots, { recursive: true })
+
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  stdio: 'ignore',
+})
+const stop = () => server.kill()
+process.on('exit', stop)
+for (let i = 0; ; i++) {
+  try {
+    if ((await fetch(URL)).ok) break
+  } catch {
+    // not up yet
+  }
+  if (i > 60) throw new Error(`vite preview did not come up on ${URL} — run "npm run build" first`)
+  await new Promise((resolve) => setTimeout(resolve, 250))
+}
+
+const browser = await chromium.launch({
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars'],
+})
+const page = await (await browser.newContext({ viewport: { width: 1600, height: 960 } })).newPage()
+const problems = []
+page.on('console', (m) => {
+  if (m.type() === 'error') problems.push(`console: ${m.text()}`)
+})
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`)
+}
+const shot = async (name) => {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
+}
+/** What the test needs to know about the port, read through the handle the game leaves on window. */
+const state = () =>
+  page.evaluate(() => {
+    const h = window.harbor
+    const type = (name) => h.world.lookupComponent(name)
+    const port = (name) => h.world.getComponent(h.portId, type(name))
+    return {
+      now: h.sim.now(),
+      scale: h.world.time.scale,
+      cash: port('Ledger').cash,
+      hired: port('Labor').hired,
+      cranes: h.craneIds.length,
+      open: h.sim.openBerths(),
+      focus: h.world.getResource(h.world.lookupResource('Focus')),
+      ships: h.shipIds.map((id) => {
+        const s = h.world.getComponent(id, type('Ship'))
+        return { id, state: s.state, pin: s.pin }
+      }),
+      tab: document.querySelector('#tabs .on')?.dataset.tab,
+      modal: !document.getElementById('modal').hidden,
+      toasts: [...document.querySelectorAll('.toast span')].map((n) => n.textContent),
+    }
+  })
+/** Advance the port without waiting for wall-clock time. */
+const run = (minutes) => page.evaluate((m) => window.harbor.run(m * 16, 16), minutes)
+const dismiss = () =>
+  page.evaluate(() => {
+    document.getElementById('modal').hidden = true
+  })
+
+await page.goto(URL, { waitUntil: 'load' })
+await page.evaluate(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
+await page.reload({ waitUntil: 'load' })
+await page.waitForTimeout(500)
+
+// First run.
+let s = await state()
+check('first run opens the how-to-play sheet', s.modal)
+await shot('01-help')
+await page.click('#modal [data-action="close"]')
+check('the sheet closes', !(await state()).modal)
+check('a new career starts with ships in the roads', s.ships.length >= 2)
+
+// Buying and refusing.
+await page.click('[data-tab="port"]')
+const hired = (await state()).hired
+await page.click('#panel button:has-text("+10")')
+s = await state()
+check('+10 hires ten workers', s.hired === hired + 10, `${hired} -> ${s.hired}`)
+
+await page.click('#quay .berth-tile:nth-child(2)')
+s = await state()
+check('a quay tile focuses its berth and opens the Berth tab', s.focus.berth === 1 && s.tab === 'berth')
+const cranes = s.cranes
+const cash = s.cash
+await page.click('#panel button:has-text("Buy a Mk I crane")')
+s = await state()
+check('buying a crane adds one and takes its price', s.cranes === cranes + 1 && s.cash < cash - 50_000)
+
+await page.click('#quay .berth-tile:nth-child(3)')
+await page.click('#panel button:has-text("Open this berth")')
+check('opening a berth works', (await state()).open === 3)
+let refused = false
+for (let i = 0; i < 6 && !refused; i++) {
+  const buy = page.locator('#panel button:has-text("Buy a Mk I crane")')
+  if ((await buy.count()) === 0) break
+  await buy.click()
+  await page.waitForTimeout(80)
+  refused = (await state()).toasts.some((t) => /Not enough cash/.test(t))
+}
+check('a purchase the port cannot afford is refused, with the reason', refused, (await state()).toasts.at(-1))
+await shot('02-refused')
+
+// A promise to a waiting ship.
+for (let i = 0; i < 150; i++) {
+  if ((await page.locator('#roadstead .ship-row[data-state="anchored"]').count()) > 0) break
+  await run(2)
+  await page.waitForTimeout(50)
+}
+await dismiss()
+const row = page.locator('#roadstead .ship-row[data-state="anchored"]').first()
+check('a waiting ship is listed in the roadstead', (await row.count()) > 0)
+if ((await row.count()) > 0) {
+  const id = Number(await row.getAttribute('data-eid'))
+  await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 0 }))
+  await row.click()
+  await page.waitForTimeout(150)
+  const chips = row.locator('.acts .chip:not(.danger)')
+  check('selecting her shows the berths that can take her', (await chips.count()) >= 2, `${await chips.count()} berths`)
+  await chips.nth(1).click()
+  await page.waitForTimeout(120)
+  const pin = (await state()).ships.find((x) => x.id === id)?.pin
+  check('promising a berth pins the ship to it', pin !== null && pin !== undefined)
+  await shot('03-promise')
+  await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 1 }))
+}
+
+// Hotkeys: taps with no hold time, which is what an automated driver sends.
+await page.mouse.click(700, 300)
+await page.keyboard.press('Space')
+await page.waitForTimeout(150)
+check('Space pauses', (await state()).scale === 0)
+await page.keyboard.press('Space')
+await page.waitForTimeout(150)
+check('Space resumes', (await state()).scale === 1)
+await page.keyboard.press('Digit3')
+await page.waitForTimeout(150)
+check('3 sets 16×', (await state()).scale === 16)
+await page.keyboard.press('Digit1')
+const at = (await state()).focus.berth
+await page.keyboard.press('ArrowRight')
+await page.waitForTimeout(150)
+check('→ looks at the next berth', (await state()).focus.berth === (at + 1) % 8)
+await page.keyboard.press('KeyE')
+await page.waitForTimeout(150)
+check('E opens the Books tab', (await state()).tab === 'books')
+
+// The outlook.
+await dismiss()
+await page.click('#panel [data-action="forecast"]')
+let forecast = false
+for (let i = 0; i < 120 && !forecast; i++) {
+  await page.waitForTimeout(250)
+  forecast = await page.evaluate(() => /Forecast again/.test(document.getElementById('panel').textContent))
+}
+const lines = await page.locator('#panel .spark.futures path').count()
+check('the outlook runs three futures ahead and draws them', forecast && lines === 3, `${lines} futures`)
+await shot('04-outlook')
+await page.keyboard.press('ArrowLeft')
+await page.keyboard.press('KeyQ')
+
+// The stage.
+await page.evaluate(() => window.harbor.issue('FocusBerth', { index: 0 }))
+await page.waitForTimeout(300)
+const crane = page.locator('#stage .crane .crane-art .machinery').first()
+if ((await crane.count()) > 0) {
+  await crane.hover({ force: true })
+  await page.waitForTimeout(150)
+  const tip = await page.evaluate(() => {
+    const t = document.querySelector('#stage .tip')
+    return t.hidden ? '' : t.textContent
+  })
+  check('hovering a crane shows its tip', /Crane \d/.test(tip))
+  await crane.click({ force: true })
+  await page.waitForTimeout(150)
+  check('clicking a crane selects it', (await state()).focus.selected !== null)
+}
+const drawn = await page.evaluate(() => ({
+  // every staged entity has one node; the berth's own (its painted ground) is not selectable
+  nodes: document.querySelectorAll('#stage [data-eid], #stage .berth-ground').length,
+  staged: Number(/(\d+) on stage/.exec(document.getElementById('status-sim').textContent)?.[1] ?? -1),
+}))
+check('the stage draws exactly the entities tagged for it', drawn.nodes === drawn.staged, JSON.stringify(drawn))
+await shot('05-stage')
+
+// Save, reload, restored.
+await run(45)
+await dismiss()
+const before = await state()
+await page.keyboard.press('Escape')
+await page.click('[data-action="save"]')
+await page.waitForTimeout(150)
+check('Save reports success', (await state()).toasts.some((t) => /Port saved/.test(t)))
+await page.reload({ waitUntil: 'load' })
+await page.waitForTimeout(600)
+const after = await state()
+check(
+  'a reload restores the port where it was',
+  Math.abs(after.now - before.now) < 16 * 60 && after.cranes === before.cranes && after.open === before.open,
+  `step ${before.now} -> ${after.now}`,
+)
+check('…and says so', after.toasts.some((t) => /Welcome back/.test(t)))
+check('the how-to-play sheet does not come back', !after.modal)
+
+// The deputy.
+await page.click('[data-action="deputy"]')
+await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 16 }))
+await page.waitForTimeout(4000)
+check('the deputy takes the con and acts', (await state()).toasts.some((t) => /[Dd]eputy/.test(t)))
+await shot('06-deputy')
+
+// A new port.
+await dismiss()
+await page.click('[data-action="new"]')
+await page.waitForTimeout(150)
+await page.click('#modal [data-action="new-hub"]')
+await page.waitForLoadState('load')
+await page.waitForTimeout(900)
+const hub = await page.evaluate(() => ({
+  ships: window.harbor.shipIds.length,
+  boxes: window.harbor.containerIds.length,
+  rows: document.querySelectorAll('#roadstead .ship-row').length,
+  nodes: document.querySelectorAll('#stage [data-eid]').length,
+}))
+check('New → Hub sandbox founds the 20,000-entity port', hub.ships >= 190 && hub.boxes > 15_000, JSON.stringify(hub))
+check('…of which the page draws a few hundred', hub.nodes < 400 && hub.rows <= 24)
+await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 64 }))
+await page.waitForTimeout(3000)
+await shot('07-hub')
+const fast = await page.evaluate(() => ({ faults: /faults/.test(document.getElementById('status-loop').textContent), now: window.harbor.sim.now() }))
+check('it runs at 64× without an engine fault', !fast.faults && fast.now > 6 * 960 + 960)
+
+const passed = results.filter(Boolean).length
+console.log(`\n${passed}/${results.length} checks passed`)
+if (problems.length) console.log(`page errors:\n${problems.slice(0, 15).join('\n')}`)
+await browser.close()
+stop()
+process.exit(passed === results.length && problems.length === 0 ? 0 : 1)

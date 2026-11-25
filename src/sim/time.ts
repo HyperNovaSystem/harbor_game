@@ -8,8 +8,14 @@
  * a run is a pure function of (seed, commands).
  */
 
-/** Fixed steps per scaled second — the exemplar's "15 Hz logical" rate. */
-export const STEP_HZ = 15
+/**
+ * Fixed steps per scaled second. The exemplar suggests 15; this is 16 so that
+ * the step, 1/16 s, is exact in binary. The engine counts fixed steps from an
+ * accumulated float, and with a step like 1/15 or 1/60 that sum drifts until a
+ * frame comes up one step short (see FINDINGS_harbor.md, H-16). With 1/16
+ * every frame of n steps runs exactly n, however the steps are batched.
+ */
+export const STEP_HZ = 16
 /** Steps in one port minute (one scaled second at 1×). */
 export const MIN = STEP_HZ
 export const HOUR = 60 * MIN

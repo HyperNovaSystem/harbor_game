@@ -80,10 +80,11 @@ import {
   shipClass,
   warehouseCost,
 } from '../sim/data.js'
+import { spread, type Forecast, type Future } from '../sim/forecast.js'
 import type { Harbor } from '../sim/harbor.js'
-import { HOUR, clockLabel, dayOf, hourOfDay, isNight, spanLabel } from '../sim/time.js'
+import { HOUR, MIN, clockLabel, dayOf, hourOfDay, isNight, spanLabel } from '../sim/time.js'
 import { yardCount } from '../sim/yard.js'
-import { clamp, cmd, el, esc, money, moneyShort, setClass, setData, setVar, sparkline, text } from './dom.js'
+import { clamp, cmd, el, esc, money, moneyShort, setClass, setData, setVar, sparkline, sparklines, text } from './dom.js'
 import { icon } from './sprites.js'
 
 export type Tab = 'berth' | 'port' | 'books' | 'charter' | 'log'
@@ -374,14 +375,20 @@ const netOf = (m: Money): number => {
 
 // ── The tabbed panel ────────────────────────────────────────────────────────
 
-export function renderTab(harbor: Harbor, tab: Tab): string {
+/** What the panel shows that is the shell's, not the world's. */
+export interface PanelExtras {
+  /** The outlook in progress or last made, if any. */
+  forecast: Forecast | null
+}
+
+export function renderTab(harbor: Harbor, tab: Tab, extras: PanelExtras = { forecast: null }): string {
   switch (tab) {
     case 'berth':
       return berthTab(harbor)
     case 'port':
       return portTab(harbor)
     case 'books':
-      return booksTab(harbor)
+      return booksTab(harbor) + outlookCard(extras.forecast)
     case 'charter':
       return charterTab(harbor)
     case 'log':
@@ -530,7 +537,7 @@ function portTab(harbor: Harbor): string {
         ${sheds.length < MAX_WAREHOUSES ? buy('Warehouse', warehouseCost(sheds.length), cash, cmd('BuildWarehouse', {})) : ''}
         ${sheds.length < MAX_WAREHOUSES && unlocked ? buy('Cold store', warehouseCost(sheds.length) + COLD_REFIT_COST, cash, cmd('BuildWarehouse', { cold: true })) : ''}
       </div>
-      <p class="hint">Customs holds a box ${Math.round(CARGO[0]!.customs / 15)} minutes before the gate may release it.${unlocked ? ' Reefers spoil unless they wait in a cold store.' : ''}</p>
+      <p class="hint">Customs holds a box ${Math.round(CARGO[0]!.customs / MIN)} minutes before the gate may release it.${unlocked ? ' Reefers spoil unless they wait in a cold store.' : ''}</p>
     </section>
     <section class="card"><header><h3>${icon('truck')} Gate</h3><span class="tag ${open ? 'good' : 'warn'}">${open ? 'open' : 'closed for the night'}</span></header>
       <label>Truck lanes <span>${lanesBusy} of ${gate.lanes.length} busy</span></label>${bar(gate.lanes.length === 0 ? 0 : lanesBusy / gate.lanes.length, 'good')}
@@ -615,6 +622,49 @@ function booksTab(harbor: Harbor): string {
         <div><dt>Spoiled</dt><dd>${stats.spoiled}</dd></div>
       </dl>
     </section>`
+}
+
+/**
+ * The outlook: a few branches of the live world run ahead (see forecast.ts).
+ * It is drawn from the shell's `Forecast` object, not from the world — the
+ * branches are other worlds.
+ */
+function outlookCard(forecast: Forecast | null): string {
+  const head = `<header><h3>${icon('clock')} Outlook</h3><span class="tag dim">next ${forecast ? Math.round(forecast.horizon / HOUR) : 6} hours</span></header>`
+  if (!forecast) {
+    return `<section class="card">${head}
+      <p class="blurb">Run the port ahead from this moment in three alternate futures: the same position and no further orders, but different luck with ships, weather and machinery.</p>
+      <button class="btn wide" data-action="forecast">Forecast the next 6 hours</button></section>`
+  }
+  if (forecast.error) {
+    return `<section class="card">${head}<p class="blurb bad">The outlook could not be made: ${esc(forecast.error)}</p>
+      <button class="btn wide" data-action="forecast">Try again</button></section>`
+  }
+  if (!forecast.done) {
+    return `<section class="card">${head}${bar(forecast.progress)}
+      <p class="hint">Running ${forecast.futures.length || 'the'} futures ahead… ${Math.round(forecast.progress * 100)}%</p></section>`
+  }
+  const futures = forecast.futures
+  const paths = sparklines(futures.map((f) => f.points.map((p) => p.cash)), 260, 46)
+  const range = (pick: (f: Future) => number, fmt: (n: number) => string): string => {
+    const { low, high } = spread(futures, pick)
+    const from = fmt(low)
+    const to = fmt(high)
+    return from === to ? from : `${from} to ${to}`
+  }
+  const signed = (n: number): string => `${n >= 0 ? '+' : ''}${moneyShort(n)}`
+  const count = (n: number): string => Math.round(n).toLocaleString('en-US')
+  const at = futures[0]?.points[0]?.step ?? 0
+  return `<section class="card">${head}
+      <svg class="spark futures" viewBox="0 0 260 46" preserveAspectRatio="none">${paths.map((d, i) => `<path class="f${i}" d="${d}"/>`).join('')}</svg>
+      <dl class="facts two">
+        <div><dt>Cash</dt><dd>${range((f) => f.cash, signed)}</dd></div>
+        <div><dt>Boxes delivered</dt><dd>${range((f) => f.delivered, count)}</dd></div>
+        <div><dt>Ships late</dt><dd>${range((f) => f.late + f.diverted, count)}</dd></div>
+        <div><dt>Longest queue</dt><dd>${range((f) => f.peakQueue, count)}</dd></div>
+      </dl>
+      <p class="hint">${futures.length} runs of luck from ${clockLabel(at)}, with no further orders. Each is a branch of the live world: restored from one snapshot, reseeded, and stepped ahead.</p>
+      <button class="btn wide" data-action="forecast">Forecast again</button></section>`
 }
 
 function charterTab(harbor: Harbor): string {

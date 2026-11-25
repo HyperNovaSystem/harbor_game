@@ -179,8 +179,8 @@ export function backdropSvg(): string {
     </defs>
     <g class="far">
       <path class="hill hill-far" d="M0 ${WATER_Y - 44} Q70 ${WATER_Y - 96} 150 ${WATER_Y - 64} T300 ${WATER_Y - 58} T460 ${WATER_Y - 40} L560 ${WATER_Y - 34} L560 ${WATER_Y} L0 ${WATER_Y} Z"/>
-      <path class="hill hill-near" d="M0 ${WATER_Y - 26} Q40 ${WATER_Y - 60} 96 ${WATER_Y - 40} Q150 ${WATER_Y - 22} 210 ${WATER_Y - 14} L260 ${WATER_Y} L0 ${WATER_Y} Z"/>
-      <g class="lighthouse" transform="translate(64 ${WATER_Y - 44})">
+      <path class="hill hill-near" d="M0 ${WATER_Y - 46} Q22 ${WATER_Y - 60} 60 ${WATER_Y - 40} Q120 ${WATER_Y - 20} 190 ${WATER_Y - 12} L240 ${WATER_Y} L0 ${WATER_Y} Z"/>
+      <g class="lighthouse" transform="translate(20 ${WATER_Y - 52})">
         <g class="beam"><path d="M0 -54 L260 -84 L260 -24 Z" fill="url(#beam)"/></g>
         <path class="tower" d="M-7 0 L-4.5 -46 L4.5 -46 L7 0 Z"/>
         <path class="band" d="M-6.2 -14 L-5.4 -28 L5.4 -28 L6.2 -14 Z"/>

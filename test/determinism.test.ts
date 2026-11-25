@@ -4,6 +4,7 @@ import {
   createBranch,
   createRecorder,
   hashSnapshot,
+  hashValue,
   replay,
   runBranch,
   type World,
@@ -12,11 +13,14 @@ import {
 import {
   BuildWarehouse,
   BuyCrane,
+  Crane,
   FIXED_STEP,
   FocusBerth,
   HOUR,
   Hire,
+  Ledger,
   MIN,
+  SetOrder,
   SetPolicy,
   Stats,
   UpgradeGate,
@@ -72,6 +76,28 @@ describe('determinism', () => {
     b.run(3 * HOUR, 16) // sixteen per frame, as at 64×
     expect(a.port(Stats)).toEqual(b.port(Stats))
     expect(a.sim.now()).toBe(b.sim.now())
+  })
+
+  it('gives the same port whatever the frame rate: one step to a frame, or seventeen', () => {
+    // Standing orders on and cranes about due for service, so the rules and the works crew take part.
+    const play = (chunk: number) => {
+      const h = createHarbor({ seed: 11 })
+      h.act(SetOrder, { order: 'autoService', enabled: true })
+      h.act(SetOrder, { order: 'autoRepair', enabled: true })
+      for (const id of h.craneIds) h.world.getComponent(id, Crane)!.condition = 0.47
+      h.run(40 * HOUR, chunk)
+      return h
+    }
+    // The engine's own tick counter differs with the batching, so compare the entities.
+    const state = (h: Harbor): string => hashValue(h.world.snapshot().entities)
+    const slow = play(1) // 1×: a step to a frame
+    const fast = play(17) // 64× at 60 fps
+    const coarse = play(MIN)
+    expect(slow.sim.now()).toBe(fast.sim.now())
+    expect(state(fast)).toBe(state(slow))
+    expect(state(coarse)).toBe(state(slow))
+    expect(slow.port(Ledger).total.repairs).toBeGreaterThan(0) // the standing orders did act
+    expect(slow.port(Stats).delivered).toBeGreaterThan(500)
   })
 
   it('the weather does not care what the harbour master does', () => {

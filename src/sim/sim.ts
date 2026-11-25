@@ -79,8 +79,8 @@ export interface Sim {
   rateService(mark: number): void
   /** Write the harbour master's log and raise a toast. */
   notice(tone: Tone, text: string, entity?: Entity): void
-  /** Refuse a command. `quiet` refusals (standing orders) are not reported. */
-  reject(command: string, reason: string, quiet?: boolean): void
+  /** Refuse a command, with the reason to show whoever issued it. */
+  reject(command: string, reason: string): void
 
   berthAt(index: number): { id: Entity; berth: BerthData } | undefined
   openBerths(): number
@@ -156,8 +156,8 @@ export function createSim(world: World): Sim {
       sim.touch(Log)
       world.emit(Notice, entity === undefined ? { tone, text } : { tone, text, entity })
     },
-    reject(command, reason, quiet = false) {
-      if (!quiet) world.emit(Rejected, { command, reason })
+    reject(command, reason) {
+      world.emit(Rejected, { command, reason })
     },
 
     berthAt(index) {

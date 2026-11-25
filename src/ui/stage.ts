@@ -6,7 +6,7 @@
  * that move (ships, cranes, carriers) are redrawn every frame from schedules
  * the sim already stores (`since`, `until`, `t0`, `doneAt`), interpolated with
  * the fixed-step remainder, so motion is smooth at 60 Hz although the port
- * only ticks at 15. Containers are change-gated: a box is touched only when
+ * only ticks at 16. Containers are change-gated: a box is touched only when
  * it changes hands.
  *
  * Views mount flat into a slot, but a container belongs *to* something — a
@@ -29,7 +29,7 @@ import {
 } from '../sim/components.js'
 import { CRANE_TIER_NAME, LINES, WEATHER_LABEL, cargo, shipClass } from '../sim/data.js'
 import type { Harbor } from '../sim/harbor.js'
-import { hourOfDay, spanLabel } from '../sim/time.js'
+import { MIN, hourOfDay, spanLabel } from '../sim/time.js'
 import { el, esc, setClass, setData, setVar } from './dom.js'
 import {
   BOOM_Y,
@@ -421,7 +421,7 @@ export function createStage(
       if (!node || !box || place(node, id, box)) orphans.delete(id)
     }
     const now = sim.now()
-    const minute = Math.floor(now / 15)
+    const minute = Math.floor(now / MIN)
     if (minute !== lastMinute) {
       lastMinute = minute
       const sky = skyAt(hourOfDay(now))

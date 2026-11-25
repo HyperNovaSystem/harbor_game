@@ -10,6 +10,7 @@ import {
   Port,
   REP_SMOOTHING,
   SHIP_CLASSES,
+  STEP_HZ,
   SetPolicy,
   SetSpeed,
   Ship,
@@ -168,9 +169,9 @@ describe('traffic', () => {
       for (let i = 0; i < 30; i++) h.world.step(1 / 30) // one wall second at 30 fps
       return h.sim.now() - t0
     }
-    expect(steps(1)).toBe(15)
-    expect(steps(4)).toBe(60)
-    expect(steps(64)).toBe(960)
+    expect(steps(1)).toBe(STEP_HZ)
+    expect(steps(4)).toBe(4 * STEP_HZ)
+    expect(steps(64)).toBe(64 * STEP_HZ)
     expect(steps(0)).toBe(0)
   })
 

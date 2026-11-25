@@ -2,6 +2,7 @@
 export * from './sim/components.js'
 export * from './sim/data.js'
 export * from './sim/found.js'
+export * from './sim/forecast.js'
 export * from './sim/harbor.js'
 export * from './sim/saves.js'
 export { ORDER_RULES } from './sim/orders.js'

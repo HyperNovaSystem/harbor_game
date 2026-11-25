@@ -30,9 +30,10 @@ import {
 import { MAX_BERTHS, MILESTONES } from '../sim/data.js'
 import { foundPort, type Scenario } from '../sim/found.js'
 import { DEFAULT_SEED, createHarborWorld, harborOf, installHarbor, installStage } from '../sim/harbor.js'
+import { startForecast, type Forecast } from '../sim/forecast.js'
 import { runDeputy } from '../sim/pilot.js'
 import { createSaver } from '../sim/saves.js'
-import { clockLabel, dayOf } from '../sim/time.js'
+import { STEP_HZ, clockLabel, dayOf } from '../sim/time.js'
 import { esc, money, must, paint, setClass, text } from './dom.js'
 import { STAGE_W } from './layout.js'
 import { TABS, panelViews, renderTab, type Tab } from './panels.js'
@@ -84,6 +85,8 @@ const speedEl = must('speed')
 const menuEl = must('menu')
 
 let tab: Tab = 'berth'
+/** The outlook being worked out, or the last one made. Branch worlds, so it lives here, not in the port. */
+let outlook: Forecast | null = null
 const prefs: { deputy: boolean; seenHelp: boolean } = { deputy: false, seenHelp: false }
 try {
   Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'))
@@ -234,6 +237,11 @@ function menu(action: string): void {
       prefs.deputy = !prefs.deputy
       savePrefs()
       toast('info', prefs.deputy ? 'The deputy harbour master has the con.' : 'You have the con.')
+      break
+    case 'forecast':
+      // Taking the snapshot is the only thing this does to the live port, and it is a read.
+      outlook = startForecast(world, { hours: 6, futures: 3 })
+      paintPanel(true)
       break
     case 'help':
       showHelp()
@@ -466,12 +474,14 @@ let lastFrameAt = performance.now()
 let fps = 60
 function paintPanel(force = false): void {
   if (!force && frames % 8 !== 0) return
-  paint(panelEl, renderTab(harbor, tab))
+  paint(panelEl, renderTab(harbor, tab, { forecast: outlook }))
 }
 
 world.signals.tickEnd.subscribe(() => {
   frames += 1
   stage.frame()
+  // A forecast is worked out a few milliseconds a frame, so the port keeps running under it.
+  if (outlook && !outlook.done && outlook.advance(5)) paintPanel(true)
   paintPanel()
   if (frames % 12 !== 0) return
   const scale = world.time.scale
@@ -487,7 +497,7 @@ world.signals.tickEnd.subscribe(() => {
   text(must('port-name'), sim.port(Port).name)
   text(
     must('status-loop'),
-    `${scale === 0 ? 'paused' : `${scale}× · ${Math.round(scale * 15)} steps/s`} · ${frameMs.toFixed(1)} ms of work per frame · ${Math.round(fps)} fps` +
+    `${scale === 0 ? 'paused' : `${scale}× · ${Math.round(scale * STEP_HZ)} steps/s`} · ${frameMs.toFixed(1)} ms of work per frame · ${Math.round(fps)} fps` +
       (inspector.view.entries.length > 0 ? ` · ${inspector.view.entries.length} faults` : ''),
   )
 })

@@ -316,6 +316,7 @@ export type CraneState =
   | 'moving'
   | 'service'
   | 'broken'
+export type CraneOrder = '' | 'service' | 'repair'
 export interface CraneData {
   index: number
   berth: Entity
@@ -336,13 +337,13 @@ export interface CraneData {
   doneAt: number
   /** End of a move, service or repair. */
   until: number
-  /** A standing order has already sent for the works crew; cleared when they act. */
-  ordered: boolean
+  /** What a standing order wants done to this crane; the works system acts on it and clears it. */
+  order: CraneOrder
 }
 export const Crane = component<CraneData>()('Crane', {
   defaults: {
     index: 0, berth: 0, state: 'idle', tier: 1, condition: 1, moves: 0, gang: [],
-    load: null, fromSlot: 0, toSlot: 0, t0: 0, pickAt: 0, dropAt: 0, doneAt: 0, until: 0, ordered: false,
+    load: null, fromSlot: 0, toSlot: 0, t0: 0, pickAt: 0, dropAt: 0, doneAt: 0, until: 0, order: '',
   },
 })
 
@@ -464,14 +465,13 @@ export const UpgradeCrane = defineEvent<{ crane: Entity }>('UpgradeCrane', {
   description: 'Refit an idle crane to the next mark: faster lifts.',
   schema: { fields: { crane: entity('The crane to refit.') } },
 })
-const auto = { kind: 'boolean' as const, description: 'Set by standing orders; a refusal is then not reported.' }
-export const ServiceCrane = defineEvent<{ crane: Entity; auto?: boolean }>('ServiceCrane', {
+export const ServiceCrane = defineEvent<{ crane: Entity }>('ServiceCrane', {
   description: 'Take an idle crane out for preventive maintenance; it comes back factory fresh.',
-  schema: { fields: { crane: entity('The crane to service.'), auto } },
+  schema: { fields: { crane: entity('The crane to service.') } },
 })
-export const RepairCrane = defineEvent<{ crane: Entity; auto?: boolean }>('RepairCrane', {
+export const RepairCrane = defineEvent<{ crane: Entity }>('RepairCrane', {
   description: 'Pay the works crew to fix a broken crane now instead of when they get to it.',
-  schema: { fields: { crane: entity('The broken crane.'), auto } },
+  schema: { fields: { crane: entity('The broken crane.') } },
 })
 export const BuildBerth = defineEvent<{ berth: number }>('BuildBerth', {
   description: 'Open a closed berth (0-based index) at level 1.',

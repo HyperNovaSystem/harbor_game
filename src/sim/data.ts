@@ -132,8 +132,8 @@ export const berthUpgradeCost = (level: number): number => (level === 1 ? 120_00
 
 export const MAX_CRANES = 24
 export const MAX_CRANE_TIER = 3
-/** Steps per container, by tier (index 0 unused). */
-export const CRANE_CYCLE = [0, 38, 29, 22] as const
+/** Steps per container, by tier (index 0 unused): 2.5, 1.9 and 1.45 port minutes a lift. */
+export const CRANE_CYCLE = [0, Math.round(2.5 * MIN), Math.round(1.9 * MIN), Math.round(1.45 * MIN)] as const
 export const CRANE_TIER_NAME = ['', 'Mk I', 'Mk II', 'Mk III'] as const
 /** Workers a crane needs alongside before it will lift. */
 export const GANG = 4

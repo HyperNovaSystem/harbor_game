@@ -50,7 +50,7 @@ describe('standing orders', () => {
     h.run(SERVICE_STEPS + 5 * MIN)
     expect(crane(h, craneId!).state).toBe('idle')
     expect(crane(h, craneId!).condition).toBe(1)
-    expect(crane(h, craneId!).ordered).toBe(false)
+    expect(crane(h, craneId!).order).toBe('')
     expect(h.port(Ledger).total.repairs).toBe(SERVICE_COST) // paid for exactly once
     expect(refused).toEqual([])
     expect(violations(h)).toEqual([])

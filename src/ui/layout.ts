@@ -174,13 +174,15 @@ export function carrierPose(
 ): CarrierPose {
   const y = ROAD_Y + (id % ROAD_LANES) * 10
   const f = Math.max(0, Math.min(1, (t - worker.since) / Math.max(1, worker.until - worker.since)))
+  // No two drivers are quite alike: a convoy that set off together strings out along the road.
+  const pace = IN_VIEW * (0.8 + (id % 7) * 0.07)
   if (worker.job === 'haul') {
-    const g = between(f, 0, IN_VIEW)
-    return { x: mix(pickX, ROAD_END, g * g), y, visible: f < IN_VIEW, outbound: true }
+    const g = between(f, 0, pace)
+    return { x: mix(pickX, ROAD_END, g * g), y, visible: f < pace, outbound: true }
   }
   const park = YARD_X + (id % 10) * 20
-  const g = between(f, 1 - IN_VIEW, 1)
-  return { x: mix(ROAD_END, park, 1 - (1 - g) * (1 - g)), y, visible: f > 1 - IN_VIEW, outbound: false }
+  const g = between(f, 1 - pace, 1)
+  return { x: mix(ROAD_END, park, 1 - (1 - g) * (1 - g)), y, visible: f > 1 - pace, outbound: false }
 }
 
 // ── Sky ─────────────────────────────────────────────────────────────────────

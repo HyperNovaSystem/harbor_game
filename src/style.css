@@ -122,9 +122,10 @@ main {
   min-height: 0;
 }
 #left, #right { display: grid; gap: 12px; align-content: start; }
-#left { position: sticky; top: 68px; max-height: calc(100vh - 110px); grid-template-rows: minmax(0, auto) auto; }
-#left .panel:first-child { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
-#roadstead { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(137, 196, 221, 0.3) transparent; }
+#left { position: sticky; top: 68px; max-height: calc(100vh - 110px); display: flex; flex-direction: column; }
+#left .panel:first-child { display: flex; flex-direction: column; min-height: 120px; flex: 0 1 auto; }
+#left .offers-panel { flex: none; }
+#roadstead { overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; scrollbar-color: rgba(137, 196, 221, 0.3) transparent; }
 #roadstead-more { margin-top: 6px; }
 #roadstead-more:empty { display: none; }
 #right { position: sticky; top: 68px; max-height: calc(100vh - 110px); grid-template-rows: auto 1fr; }
@@ -645,6 +646,13 @@ main {
 .spark { width: 100%; height: 46px; display: block; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
 .spark path { fill: none; stroke: var(--mint); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .spark.flow path { stroke: var(--sky); }
+.spark.futures path { stroke-width: 1.6; opacity: 0.95; }
+.spark.futures .f0 { stroke: var(--mint); }
+.spark.futures .f1 { stroke: var(--sky); }
+.spark.futures .f2 { stroke: var(--amber); }
+.spark.futures .f3 { stroke: var(--rose); }
+.facts.two { grid-template-columns: repeat(2, 1fr); }
+.facts.two dd { font-size: 12.5px; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .facts div { padding: 7px 8px; border-radius: 9px; background: var(--raise); }
 .facts dt { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
@@ -727,6 +735,7 @@ body.paused #stage-wrap::after {
   main { grid-template-columns: minmax(0, 1fr); }
   #center { order: -1; }
   #left, #right { position: static; max-height: none; }
+  #roadstead { max-height: 320px; }
   #topbar { flex-wrap: wrap; }
   #quay { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .how, .keys { grid-template-columns: 1fr 1fr; }

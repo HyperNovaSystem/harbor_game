@@ -104,7 +104,7 @@ describe('stage choreography', () => {
     const start = carrierPose(7, out, 0, 720)
     expect(start).toMatchObject({ x: 720, visible: true, outbound: true })
     expect(carrierPose(7, out, 30, 720).x).toBeGreaterThan(start.x)
-    expect(carrierPose(7, out, 80, 720).visible).toBe(false)
+    expect(carrierPose(7, out, 90, 720).visible).toBe(false)
     const back = { job: 'return' as const, since: 0, until: 100 }
     expect(carrierPose(7, back, 10, 0).visible).toBe(false)
     const home = carrierPose(7, back, 100, 0)

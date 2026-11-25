@@ -1,8 +1,8 @@
 /**
  * The port's machinery: every system on the `fixed` schedule.
  *
- * Budget (exemplar #2): at 64× the world runs 960 steps a second, so one step
- * has about a millisecond. Nothing here walks the containers — a step touches
+ * Budget (exemplar #2): at 64× the world runs a thousand steps a second, so
+ * one step has about a millisecond. Nothing here walks the containers — a step touches
  * the cranes, and a few times a second the ships, the workers and the sheds.
  * Timers are deadlines (`until`, `dropAt`) rather than countdowns, so a
  * waiting entity costs nothing and is never marked changed.
@@ -292,7 +292,7 @@ export function registerSystems(sim: Sim): void {
     world.emit(ShipDeparted, { ship: id, name: ship.name, payout, onTime: late === 0, lateSteps: late })
   }
 
-  world.system('harbor:traffic', { schedule: 'fixed', rateHz: 5, priority: PRIORITY.traffic }, () => {
+  world.system('harbor:traffic', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.traffic }, () => {
     const now = sim.now()
     const port = sim.port(Port)
     const weather = sim.port(Weather)
@@ -488,7 +488,6 @@ export function registerSystems(sim: Sim): void {
           sim.notice('info', `Crane ${crane.index + 1} is back in service.`, e.id)
         }
         crane.state = 'idle'
-        crane.ordered = false
       }
 
       if (crane.state === 'cycling') {
@@ -582,7 +581,7 @@ export function registerSystems(sim: Sim): void {
     return found
   }
 
-  world.system('harbor:gate', { schedule: 'fixed', rateHz: 5, priority: PRIORITY.gate }, () => {
+  world.system('harbor:gate', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.gate }, () => {
     const gate = sim.port(Gate)
     const now = sim.now()
     const sheds = sim.warehouses.entities
@@ -676,7 +675,7 @@ export function registerSystems(sim: Sim): void {
     return best
   }
 
-  world.system('harbor:labor', { schedule: 'fixed', rateHz: 5, priority: PRIORITY.labor }, () => {
+  world.system('harbor:labor', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.labor }, () => {
     const now = sim.now()
     const labor = sim.port(Labor)
     const stats = sim.port(Stats)
