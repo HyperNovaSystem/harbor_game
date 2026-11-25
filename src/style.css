@@ -225,7 +225,9 @@ main {
 
 /* ── Stage ───────────────────────────────────────────────────────────────── */
 
-#center { display: grid; gap: 10px; min-width: 0; }
+/* The inner column is pinned to the track: an implicit auto column would let the widest row (the
+   pipeline strip) push the stage and the quay out under the right-hand panel. */
+#center { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
 #stage-wrap {
   position: relative; width: 100%; overflow: hidden;
   border-radius: var(--radius); border: 1px solid var(--line);
@@ -584,7 +586,8 @@ main {
 .pipe-cell:hover { background: rgba(18, 44, 60, 0.95); }
 .pipe-cell header { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
 .pipe-cell header .icon { width: 15px; height: 15px; color: var(--sky); }
-.pipe-cell strong { font-size: 15px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.pipe-cell header span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipe-cell strong { font-size: clamp(13px, 1vw, 15px); font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .pipe-cell small { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
 .pipe-cell.warn { border-top-color: var(--amber); }
 .pipe-cell.warn small { color: var(--amber); }
@@ -592,6 +595,13 @@ main {
 .pipe-cell.bad small { color: var(--rose); }
 .pipe-cell.dim { border-top-color: var(--faint); opacity: 0.75; }
 .pipe-arrow { flex: none; width: 16px; align-self: center; height: 12px; background: var(--faint); clip-path: polygon(20% 0, 80% 50%, 20% 100%, 20% 68%, 44% 50%, 20% 32%); }
+/* A narrow centre column (a laptop screen, say) keeps the chain on one line, in a tighter hand. */
+@container (max-width: 820px) {
+  .pipe-cell { padding: 8px 8px 9px; }
+  .pipe-cell header { letter-spacing: 0.06em; }
+  .pipe-cell header .icon { display: none; }
+  .pipe-arrow { width: 9px; }
+}
 
 /* ── Right panel ─────────────────────────────────────────────────────────── */
 
@@ -707,6 +717,7 @@ main {
 .toast.warn { border-left-color: var(--amber); } .toast.warn .icon { color: var(--amber); }
 .toast.bad { border-left-color: var(--rose); } .toast.bad .icon { color: var(--rose); }
 .toast.link { cursor: pointer; }
+.toast .times { margin-left: auto; padding-left: 8px; font-weight: 800; color: var(--dim); font-variant-numeric: tabular-nums; }
 .toast.gone { opacity: 0; transform: translateY(8px); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
 

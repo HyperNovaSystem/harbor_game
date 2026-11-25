@@ -409,7 +409,7 @@ export function renderPipeline(harbor: Harbor): string {
 
   const tone = (f: number, warn: number, bad: number): string => (f >= bad ? 'bad' : f >= warn ? 'warn' : 'good')
   const cell = (ico: string, title: string, value: string, sub: string, fraction: number, cls: string, tab: Tab): string =>
-    `<button type="button" class="pipe-cell ${cls}" data-tab="${tab}">
+    `<button type="button" class="pipe-cell ${cls}" data-tab="${tab}" title="${title}: ${value}, ${sub}">
       <header>${icon(ico)}<span>${title}</span></header>
       <strong>${value}</strong><small>${sub}</small>${bar(fraction, cls === 'good' ? '' : cls)}
     </button>`
@@ -423,17 +423,17 @@ export function renderPipeline(harbor: Harbor): string {
       open === 0 ? 0 : anchored / (2 * open), anchored > 2 * open ? 'bad' : anchored > open ? 'warn' : 'good', 'berth',
     ),
     cell(
-      'crane', 'Cranes', `${lifting} of ${cranes} lifting`,
-      down > 0 ? `${down} broken down` : held > 0 ? `${held} held up` : 'none held up',
+      'crane', 'Cranes', `${lifting} of ${cranes}`,
+      down > 0 ? `lifting · ${down} broken down` : held > 0 ? `lifting · ${held} held up` : 'lifting',
       cranes === 0 ? 0 : lifting / cranes, down > 0 ? 'bad' : held > 0 ? 'warn' : 'good', 'berth',
     ),
-    cell('box', 'Yards', `${yardBoxes} of ${yardRoom}`, yardFill >= 0.9 ? 'cranes will stop' : 'boxes on the quay', yardFill, tone(yardFill, 0.7, 0.9), 'berth'),
+    cell('box', 'Yards', `${yardBoxes} of ${yardRoom}`, yardFill >= 0.9 ? 'cranes will stop' : 'on the quay', yardFill, tone(yardFill, 0.7, 0.9), 'berth'),
     cell(
       'worker', 'Carriers', `${labor.hauling} driving`, `${labor.idle.length} of ${labor.hired} idle`,
       labor.hired === 0 ? 0 : 1 - labor.idle.length / labor.hired,
       labor.idle.length === 0 && yardBoxes > 0 ? 'warn' : 'good', 'port',
     ),
-    cell('shed', 'Sheds', `${stored} of ${capacity}`, capacity === 0 ? 'none built' : shedFill >= 0.9 ? 'carriers will stop' : 'boxes in store', shedFill, capacity === 0 ? 'bad' : tone(shedFill, 0.75, 0.9), 'port'),
+    cell('shed', 'Sheds', `${stored} of ${capacity}`, capacity === 0 ? 'none built' : shedFill >= 0.9 ? 'carriers will stop' : 'in store', shedFill, capacity === 0 ? 'bad' : tone(shedFill, 0.75, 0.9), 'port'),
     cell(
       'truck', 'Gate', gateOpen ? `${lanesBusy} of ${gate.lanes.length} lanes` : 'closed',
       gateOpen ? `${perHour} boxes an hour` : `opens at ${GATE_OPENS}:00`,

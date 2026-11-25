@@ -238,7 +238,8 @@ describe('the panels', () => {
     expect(cell('Yards').querySelector('strong')!.textContent).toBe('48 of 48')
     expect(cell('Yards').classList.contains('bad')).toBe(true)
     expect(cell('Cranes').classList.contains('warn')).toBe(true) // held up by the yard
-    expect(cell('Cranes').querySelector('small')!.textContent).toBe('1 held up')
+    expect(cell('Cranes').querySelector('strong')!.textContent).toBe('0 of 1')
+    expect(cell('Cranes').querySelector('small')!.textContent).toBe('lifting · 1 held up')
     expect(cell('Sheds').classList.contains('bad')).toBe(true) // none built
     // the first ship has sailed and the second is alongside, stuck behind the full yard
     expect(cell('Roadstead').querySelector('strong')!.textContent).toBe('0 waiting')

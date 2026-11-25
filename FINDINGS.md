@@ -15,7 +15,7 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   ahead of demand (the deputy's reputation sits at 100 for most of the late
   game).
 - **Looked at in headless Chromium only**, with software rendering, at
-  1600×960. Frame rates on a real GPU are not measured — the 3–4 ms of script
+  1600×960 and 1280×760. Frame rates on a real GPU are not measured — the 3–4 ms of script
   per 64× frame at hub size is, the browser's own paint is not. Firefox and
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.

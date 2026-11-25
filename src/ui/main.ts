@@ -39,6 +39,7 @@ import { STAGE_W } from './layout.js'
 import { TABS, panelViews, renderPipeline, renderTab, type Tab } from './panels.js'
 import { icon } from './sprites.js'
 import { createStage } from './stage.js'
+import { createToasts } from './toasts.js'
 
 const AUTOSAVE = 'autosave'
 const NEW_GAME_KEY = 'harbor-authority:new'
@@ -79,6 +80,8 @@ const stageEl = must('stage')
 const panelEl = must('panel')
 const tabsEl = must('tabs')
 const toastsEl = must('toasts')
+// At most three at once, repeats counted: a taller stack would cover the pipeline strip.
+const toast = createToasts(toastsEl, { reveal })
 const modalEl = must('modal')
 const moreEl = must('roadstead-more')
 const pipelineEl = must('pipeline')
@@ -308,20 +311,6 @@ window.addEventListener('pagehide', () => {
 })
 
 // ── Toasts ──────────────────────────────────────────────────────────────────
-
-function toast(tone: Tone, message: string, entity?: Entity): void {
-  const node = document.createElement('div')
-  node.className = `toast ${tone}`
-  node.innerHTML = `${icon(tone === 'good' ? 'check' : tone === 'info' ? 'anchor' : 'alert')}<span>${esc(message)}</span>`
-  if (entity !== undefined) {
-    node.classList.add('link')
-    node.addEventListener('click', () => reveal(entity))
-  }
-  toastsEl.appendChild(node)
-  while (toastsEl.childElementCount > 5) toastsEl.firstElementChild!.remove()
-  setTimeout(() => node.classList.add('gone'), 5_500)
-  setTimeout(() => node.remove(), 6_000)
-}
 
 /** Bring whatever a notice was about onto the stage. */
 function reveal(entity: Entity): void {
