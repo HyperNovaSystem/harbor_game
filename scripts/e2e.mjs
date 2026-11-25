@@ -81,6 +81,11 @@ const dismiss = () =>
   page.evaluate(() => {
     document.getElementById('modal').hidden = true
   })
+/** Back to the Port tab, wherever the game has got to. */
+const onPortTab = async () => {
+  await dismiss()
+  if ((await state()).tab !== 'port') await page.click('[data-tab="port"]')
+}
 
 // A new browser context has no storage, so this is a first visit.
 await page.goto(URL, { waitUntil: 'load' })
@@ -180,7 +185,7 @@ let landed = 0
 let tried = 0
 for (let i = 0; i < 16 && tried < 10; i++) {
   const [label, id] = tried % 2 === 0 ? ['Quick turns', 'smallest'] : ['First come', 'fifo']
-  await dismiss()
+  await onPortTab()
   const box = await page.locator(`#panel button.choice:has(b:text-is("${label}"))`).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
@@ -194,7 +199,7 @@ for (let i = 0; i < 16 && tried < 10; i++) {
 check('clicks land while the panel repaints at 64×', tried === 10 && landed === tried, `${landed} of ${tried}`)
 
 // The keyboard: a focused button keeps the focus through those repaints, and Enter presses it.
-await dismiss()
+await onPortTab()
 await page.locator('#panel button.choice:has(b:text-is("Big ships"))').focus()
 await page.evaluate(() => {
   window.focused = document.activeElement

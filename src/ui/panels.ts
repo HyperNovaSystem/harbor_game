@@ -62,6 +62,7 @@ import {
   MAX_WORKERS,
   MILESTONES,
   NIGHT_GATE_COST,
+  OFFER_EVERY,
   ON_TIME_BONUS,
   ORDERS,
   OVERDRAFT_LIMIT,
@@ -69,6 +70,7 @@ import {
   REPAIR_COST,
   SERVICE_COST,
   SHIP_CLASSES,
+  STAGE_PANAMAX,
   STAGE_REEFER,
   WAGE_PER_HOUR,
   WEATHER_LABEL,
@@ -358,6 +360,16 @@ const netOf = (m: Money): number => {
   for (const key of INCOME_KEYS) net += m[key]
   for (const key of COST_KEYS) net -= m[key]
   return net
+}
+
+// ── Rush charters ───────────────────────────────────────────────────────────
+
+/** What the rush-charter box says while no offer is open. */
+export function offersHint(harbor: Harbor): string {
+  const { sim } = harbor
+  if (sim.port(Port).sandbox) return 'No rush charters in the sandbox.'
+  if (sim.port(Charter).stage < STAGE_PANAMAX) return 'Lines offer charters once the harbour licence is won.'
+  return `No charter on offer. Lines send one every ${OFFER_EVERY[0] / HOUR} to ${OFFER_EVERY[1] / HOUR} hours.`
 }
 
 // ── The pipeline strip ──────────────────────────────────────────────────────

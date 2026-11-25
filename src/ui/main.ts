@@ -36,7 +36,7 @@ import { createSaver } from '../sim/saves.js'
 import { STEP_HZ, clockLabel, dayOf } from '../sim/time.js'
 import { esc, money, must, paint, setClass, shake, text, watchPresses } from './dom.js'
 import { STAGE_W } from './layout.js'
-import { TABS, panelViews, renderPipeline, renderTab, type Tab } from './panels.js'
+import { TABS, offersHint, panelViews, renderPipeline, renderTab, type Tab } from './panels.js'
 import { icon } from './sprites.js'
 import { createStage } from './stage.js'
 import { createToasts } from './toasts.js'
@@ -87,6 +87,7 @@ const moreEl = must('roadstead-more')
 const pipelineEl = must('pipeline')
 const roadsteadEl = must('roadstead')
 const roadsteadCountEl = must('roadstead-count')
+const offersHintEl = document.querySelector<HTMLElement>('.offers-panel .only-empty')!
 const speedEl = must('speed')
 const menuEl = must('menu')
 
@@ -267,6 +268,10 @@ function menu(action: string): void {
     case 'close':
       closeModal()
       break
+    case 'see-charter':
+      closeModal()
+      setTab('charter')
+      break
   }
 }
 
@@ -326,12 +331,13 @@ world.on(ShipDeparted, (e) => {
   if (e.onTime) floatCash(e.payout, e.name)
 })
 world.on(MilestoneReached, (e) => {
-  setTab('charter')
+  // The panel stays where the player had it (a milestone can land in the middle of a purchase);
+  // the sheet says what opened and offers the Charter tab.
   showModal(
     `<h2>${icon('flag')} ${esc(e.title)}</h2>
      <p>Milestone ${e.stage} of ${MILESTONES.length} reached.</p>
      <p class="unlocks">Now open: ${MILESTONES[e.stage - 1]!.unlocks.map(esc).join(' · ')}</p>
-     <div class="row"><button class="btn primary" data-action="close">Carry on</button></div>`,
+     <div class="row"><button class="btn primary" data-action="close">Carry on</button><button class="btn" data-action="see-charter">See the charter</button></div>`,
     sim.port(Charter).won ? '' : 'slim',
   )
 })
@@ -491,6 +497,7 @@ world.signals.tickEnd.subscribe(() => {
   }
   setClass(document.body, 'paused', scale === 0)
   setClass(deputyEl, 'on', prefs.deputy)
+  text(offersHintEl, offersHint(harbor))
   text(must('port-name'), sim.port(Port).name)
   text(
     must('status-loop'),

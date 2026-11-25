@@ -4,6 +4,7 @@ import { validateEventPayload, type Entity } from '@domecs/core'
 import { mountDOM } from '@domecs/dom'
 import {
   Berth,
+  Charter,
   Container,
   FocusBerth,
   GANG,
@@ -11,13 +12,15 @@ import {
   LISTED_SHIPS,
   MIN,
   OnStage,
+  Port,
+  STAGE_PANAMAX,
   Ship,
   Telemetry,
   createHarbor,
   type Harbor,
   type HarborOptions,
 } from '../src/index.js'
-import { TABS, panelViews, renderPipeline, renderTab } from '../src/ui/panels.js'
+import { TABS, offersHint, panelViews, renderPipeline, renderTab } from '../src/ui/panels.js'
 import { createStage } from '../src/ui/stage.js'
 
 interface Page {
@@ -246,6 +249,15 @@ describe('the panels', () => {
     expect(h.shipIds).toHaveLength(1)
     // every stage leads to the tab where it can be dealt with
     for (const c of cells) expect(TABS.map((t) => t.id)).toContain(c.dataset.tab)
+  })
+
+  it('say whether rush charters are on their way when none is on offer', () => {
+    const h = createHarbor({ scenario: 'bare', berths: [1], cranes: [1] })
+    expect(offersHint(h)).toBe('Lines offer charters once the harbour licence is won.')
+    h.sim.port(Charter).stage = STAGE_PANAMAX
+    expect(offersHint(h)).toBe('No charter on offer. Lines send one every 4 to 9 hours.')
+    h.sim.port(Port).sandbox = true
+    expect(offersHint(h)).toBe('No rush charters in the sandbox.')
   })
 
   it('show what the focused berth is doing', () => {
