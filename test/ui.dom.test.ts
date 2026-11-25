@@ -17,7 +17,7 @@ import {
   type Harbor,
   type HarborOptions,
 } from '../src/index.js'
-import { TABS, panelViews, renderTab } from '../src/ui/panels.js'
+import { TABS, panelViews, renderPipeline, renderTab } from '../src/ui/panels.js'
 import { createStage } from '../src/ui/stage.js'
 
 interface Page {
@@ -173,7 +173,7 @@ describe('the panels', () => {
     expect(rows.every((row) => row.dataset.state === 'anchored')).toBe(true)
     const tiles = $('#quay .berth-tile')
     expect(tiles.map((t) => t.dataset.state)).toEqual(['reserved', 'reserved', 'closed', 'closed', 'closed', 'closed', 'closed', 'closed'])
-    expect(tiles[2]!.textContent).toContain('build')
+    expect(tiles[2]!.textContent).toContain('$') // a closed berth shows what it costs to open
     expect(tiles[0]!.classList.contains('focused')).toBe(true)
   })
 
@@ -218,6 +218,33 @@ describe('the panels', () => {
       }
     }
     expect(buttons).toBeGreaterThan(60)
+  })
+
+  it('sum the port up as a pipeline and flag the stage that is holding it up', () => {
+    // A fast crane, a gang and nothing else: no carriers free, no sheds. The yard must fill.
+    const page = open({
+      scenario: 'bare', berths: [1], cranes: [1], craneTier: 3, workers: GANG, lanes: 1,
+      ships: [{ teu: 44 }, { teu: 44 }],
+    })
+    const { h } = page
+    h.run(3 * HOUR)
+    const host = document.createElement('div')
+    host.innerHTML = renderPipeline(h)
+    const cells = Array.from(host.querySelectorAll<HTMLElement>('.pipe-cell'))
+    expect(cells.map((c) => c.querySelector('header span')!.textContent)).toEqual([
+      'Roadstead', 'Cranes', 'Yards', 'Carriers', 'Sheds', 'Gate',
+    ])
+    const cell = (title: string): HTMLElement => cells.find((c) => c.querySelector('header span')!.textContent === title)!
+    expect(cell('Yards').querySelector('strong')!.textContent).toBe('48 of 48')
+    expect(cell('Yards').classList.contains('bad')).toBe(true)
+    expect(cell('Cranes').classList.contains('warn')).toBe(true) // held up by the yard
+    expect(cell('Cranes').querySelector('small')!.textContent).toBe('1 held up')
+    expect(cell('Sheds').classList.contains('bad')).toBe(true) // none built
+    // the first ship has sailed and the second is alongside, stuck behind the full yard
+    expect(cell('Roadstead').querySelector('strong')!.textContent).toBe('0 waiting')
+    expect(h.shipIds).toHaveLength(1)
+    // every stage leads to the tab where it can be dealt with
+    for (const c of cells) expect(TABS.map((t) => t.id)).toContain(c.dataset.tab)
   })
 
   it('show what the focused berth is doing', () => {

@@ -16,7 +16,7 @@ npm install     # expects the engine checked out beside this repo, at ../domecs
 npm run dev     # play
 npm test        # typecheck, then the test suite (about a minute)
 npm run build
-npm run e2e     # build, then 28 checks of the real page in headless Chromium
+npm run e2e     # build, then 32 checks of the real page in headless Chromium
 npm run balance # day-by-day read-out of the career, for tuning src/sim/data.ts
 ```
 
@@ -33,6 +33,10 @@ at the far end of it.
 | **Carriers** | Idle workers drive boxes from the yards to the nearest shed with room. |
 | **Sheds** | Customs holds a box before the gate may release it. Reefers spoil unless they wait in a cold store. |
 | **Gate** | One truck per lane per turn-round, by day. This is when the handling fee is paid. Later: a night gate and a rail spur. |
+
+The strip under the quay shows each link of that chain at a glance and turns
+amber or red at the one holding the rest up. Click a link to open the tab
+that deals with it.
 
 A ship's **laytime** runs from the moment she drops anchor. Clear her inside
 it for her dues plus a quarter; after it, demurrage by the hour. A ship left
@@ -113,6 +117,11 @@ holding it and so rides along for free. Moving things are drawn every frame
 from schedules the sim already stores, interpolated between fixed steps.
 Sky, sea, weather and night are CSS; the artwork is inline SVG. There are no
 image files.
+
+The side panel and the pipeline strip sum up many entities at once, so they
+are drawn as strings and patched into the page (`paint` in `src/ui/dom.ts`).
+A button keeps its focus through a repaint, and nothing under the pointer
+changes while it is being pressed.
 
 Engine packages used: `@domecs/core` (world, fixed schedule, own RNG streams,
 resources, commands, branches, replay, the agent bridge), `@domecs/dom`,

@@ -34,9 +34,9 @@ import { startForecast, type Forecast } from '../sim/forecast.js'
 import { runDeputy } from '../sim/pilot.js'
 import { createSaver } from '../sim/saves.js'
 import { STEP_HZ, clockLabel, dayOf } from '../sim/time.js'
-import { esc, money, must, paint, setClass, text } from './dom.js'
+import { esc, money, must, paint, setClass, shake, text, watchPresses } from './dom.js'
 import { STAGE_W } from './layout.js'
-import { TABS, panelViews, renderTab, type Tab } from './panels.js'
+import { TABS, panelViews, renderPipeline, renderTab, type Tab } from './panels.js'
 import { icon } from './sprites.js'
 import { createStage } from './stage.js'
 
@@ -81,6 +81,9 @@ const tabsEl = must('tabs')
 const toastsEl = must('toasts')
 const modalEl = must('modal')
 const moreEl = must('roadstead-more')
+const pipelineEl = must('pipeline')
+const roadsteadEl = must('roadstead')
+const roadsteadCountEl = must('roadstead-count')
 const speedEl = must('speed')
 const menuEl = must('menu')
 
@@ -145,11 +148,7 @@ function issue(name: string, payload: unknown, source?: HTMLElement): boolean {
   const result = harbor.act(type, payload as never)
   if (!result.accepted) {
     toast('warn', result.reason ?? 'The port refused.')
-    if (source) {
-      source.classList.remove('shake')
-      void source.offsetWidth
-      source.classList.add('shake')
-    }
+    if (source) shake(source)
   }
   return result.accepted
 }
@@ -184,21 +183,28 @@ paint(
     SPEEDS.map((s, i) => `<button type="button" data-speed="${s}" title="${s}× (key ${i + 1})">${s}×</button>`).join(''),
 )
 
+watchPresses(document)
 document.addEventListener('click', (ev) => {
   const target = ev.target instanceof Element ? ev.target : null
   if (!target) return
+  // A button clicked with the mouse gives the focus back, so that Space is "pause" again and not
+  // "press that button once more". One pressed from the keyboard (detail 0) keeps it: that is
+  // how the next key press finds its way.
+  const letGo = (button: HTMLElement): void => {
+    if (ev.detail > 0) button.blur()
+  }
   const withCmd = target.closest<HTMLElement>('[data-cmd]')
   if (withCmd) {
     const { type, payload } = JSON.parse(withCmd.dataset.cmd!) as { type: string; payload: unknown }
     issue(type, payload, withCmd)
-    withCmd.blur()
+    letGo(withCmd)
     paintPanel(true)
     return
   }
   const speed = target.closest<HTMLElement>('[data-speed]')
   if (speed) {
     issue('SetSpeed', { scale: Number(speed.dataset.speed) })
-    speed.blur()
+    letGo(speed)
     return
   }
   const tabButton = target.closest<HTMLElement>('[data-tab]')
@@ -207,7 +213,7 @@ document.addEventListener('click', (ev) => {
   if (focus) {
     issue('FocusBerth', { index: Number(focus.dataset.focus) })
     setTab('berth')
-    focus.blur()
+    letGo(focus)
     return
   }
   const picked = target.closest<HTMLElement>('[data-select]')
@@ -475,6 +481,7 @@ let fps = 60
 function paintPanel(force = false): void {
   if (!force && frames % 8 !== 0) return
   paint(panelEl, renderTab(harbor, tab, { forecast: outlook }))
+  paint(pipelineEl, renderPipeline(harbor))
 }
 
 world.signals.tickEnd.subscribe(() => {
@@ -483,6 +490,11 @@ world.signals.tickEnd.subscribe(() => {
   // A forecast is worked out a few milliseconds a frame, so the port keeps running under it.
   if (outlook && !outlook.done && outlook.advance(5)) paintPanel(true)
   paintPanel()
+  // The roadstead's heading, in step with the rows under it.
+  const waiting = sim.ships.entities.reduce((n, s) => n + (s.Ship.state === 'anchored' || s.Ship.state === 'inbound' ? 1 : 0), 0)
+  const listed = roadsteadEl.childElementCount
+  text(roadsteadCountEl, String(waiting))
+  text(moreEl, waiting > listed ? `+${waiting - listed} more beyond the breakwater` : waiting === 0 ? 'The roadstead is empty.' : '')
   if (frames % 12 !== 0) return
   const scale = world.time.scale
   for (const button of speedEl.querySelectorAll<HTMLElement>('[data-speed]')) {
@@ -490,10 +502,6 @@ world.signals.tickEnd.subscribe(() => {
   }
   setClass(document.body, 'paused', scale === 0)
   setClass(deputyEl, 'on', prefs.deputy)
-  const waiting = sim.ships.entities.reduce((n, s) => n + (s.Ship.state === 'anchored' || s.Ship.state === 'inbound' ? 1 : 0), 0)
-  const listed = must('roadstead').childElementCount
-  text(must('roadstead-count'), String(waiting))
-  text(moreEl, waiting > listed ? `+${waiting - listed} more beyond the breakwater` : waiting === 0 ? 'The roadstead is empty.' : '')
   text(must('port-name'), sim.port(Port).name)
   text(
     must('status-loop'),

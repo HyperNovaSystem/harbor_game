@@ -18,18 +18,126 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+// ── Painting ────────────────────────────────────────────────────────────────
+//
+// Panels are rebuilt as strings several times a second, under the player's
+// hands. Setting innerHTML each time would be simpler and is wrong three ways:
+// the button under the pointer is destroyed between press and release, so the
+// click never fires (a quarter of clicks at 64×, measured); a focused control
+// loses the focus, so the keyboard is useless while the clock runs; and :hover
+// and transitions restart. So `paint` patches the DOM that is there, and
+// `watchPresses` holds even that back while a button is held down.
+
 const painted = new WeakMap<Element, string>()
+/** The element the primary button went down on, until it comes back up. */
+let pressed: Element | null = null
+/** Markup asked for during that press, by the element it is waiting for. */
+const held = new Map<Element, string>()
 
 /**
- * Replace an element's content only when the markup actually differs. Panels
- * are rebuilt as strings several times a second; this keeps the DOM (and the
- * hover and focus state of its buttons) untouched while nothing changed.
+ * Make an element's content match the markup, keeping every node that is
+ * already right. Nothing is touched when the markup is the same as last time,
+ * and nothing while a press is under way inside the element (see
+ * `watchPresses`). True when the DOM was changed.
  */
 export function paint(target: Element, html: string): boolean {
-  if (painted.get(target) === html) return false
+  if (painted.get(target) === html) {
+    held.delete(target)
+    return false
+  }
+  if (pressed !== null && target.contains(pressed)) {
+    held.set(target, html)
+    return false
+  }
   painted.set(target, html)
-  target.innerHTML = html
+  const want = target.ownerDocument.createElement('template')
+  want.innerHTML = html
+  morph(target, want.content)
   return true
+}
+
+/**
+ * Keep `paint` off whatever the player is pressing. What was under the pointer
+ * when the button went down is still there, unchanged, when it comes up: the
+ * click lands, and lands on what was aimed at rather than on what a list has
+ * since moved into its place. Markup asked for meanwhile is painted once the
+ * click has been dealt with. Returns a function that stops watching.
+ */
+export function watchPresses(root: Document): () => void {
+  const down = (ev: Event): void => {
+    if ((ev as PointerEvent).button > 0) return // only the primary button ends in a click
+    pressed = ev.target instanceof Element ? ev.target : null
+  }
+  const release = (): void => {
+    pressed = null
+    const waiting = [...held]
+    held.clear()
+    for (const [target, html] of waiting) paint(target, html)
+  }
+  // The click that ends a press is dispatched after pointerup, in the same task, and reaches the
+  // window last: by then every handler has read what was pressed, and the page can catch up
+  // before the next frame. The timer is for a press that ends without a click.
+  const up = (): void => void setTimeout(release, 0)
+  const view = root.defaultView
+  root.addEventListener('pointerdown', down, true)
+  root.addEventListener('pointerup', up, true)
+  root.addEventListener('pointercancel', up, true)
+  view?.addEventListener('click', release)
+  view?.addEventListener('blur', up)
+  return () => {
+    root.removeEventListener('pointerdown', down, true)
+    root.removeEventListener('pointerup', up, true)
+    root.removeEventListener('pointercancel', up, true)
+    view?.removeEventListener('click', release)
+    view?.removeEventListener('blur', up)
+    release()
+  }
+}
+
+/** A quick shake of the head, for a control that has just been refused. */
+export function shake(node: HTMLElement): void {
+  // An animation rather than a class: `paint` owns the classes of what it painted.
+  if (typeof node.animate !== 'function' || node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  node.animate(
+    [0, -4, 4, -3, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: 320, easing: 'ease-out' },
+  )
+}
+
+/** Bring `live`'s children into line with `want`'s, position by position, reusing what matches. */
+function morph(live: Node, want: Node): void {
+  let have = live.firstChild
+  let next = want.firstChild
+  while (next !== null) {
+    const after = next.nextSibling
+    if (have !== null && have.nodeType === next.nodeType && have.nodeName === next.nodeName) {
+      if (have.nodeType === 1 /* an element */) {
+        attributes(have as Element, next as Element)
+        morph(have, next)
+      } else if (have.nodeValue !== next.nodeValue) {
+        have.nodeValue = next.nodeValue
+      }
+      have = have.nextSibling
+    } else {
+      live.insertBefore(next, have) // a different kind of node belongs here: take the wanted one whole
+    }
+    next = after
+  }
+  while (have !== null) {
+    const gone = have
+    have = have.nextSibling
+    live.removeChild(gone)
+  }
+}
+
+function attributes(live: Element, want: Element): void {
+  for (const name of live.getAttributeNames()) {
+    if (!want.hasAttribute(name)) live.removeAttribute(name)
+  }
+  for (const name of want.getAttributeNames()) {
+    const value = want.getAttribute(name)!
+    if (live.getAttribute(name) !== value) live.setAttribute(name, value)
+  }
 }
 
 /** Set text without touching the DOM when it is already right. */

@@ -84,7 +84,7 @@ import { spread, type Forecast, type Future } from '../sim/forecast.js'
 import type { Harbor } from '../sim/harbor.js'
 import { HOUR, MIN, clockLabel, dayOf, hourOfDay, isNight, spanLabel } from '../sim/time.js'
 import { yardCount } from '../sim/yard.js'
-import { clamp, cmd, el, esc, money, moneyShort, setClass, setData, setVar, sparkline, sparklines, text } from './dom.js'
+import { clamp, cmd, el, esc, money, moneyShort, paint, setClass, setData, setVar, sparkline, sparklines, text } from './dom.js'
 import { icon } from './sprites.js'
 
 export type Tab = 'berth' | 'port' | 'books' | 'charter' | 'log'
@@ -174,19 +174,18 @@ export function panelViews(harbor: Harbor): ViewDef[] {
       setData(wait!, 'tone', lay.tone)
       text(wait!.children[1]!, lay.label)
       if (!open) {
-        if (acts!.childElementCount > 0) acts!.innerHTML = ''
+        paint(acts!, '')
         return
       }
       const fits = sim.berths.entities
         .filter((b) => b.Berth.level >= klass.berthLevel)
         .map((b) => `<button class="chip ${ship.pin === b.id ? 'on' : ''}" ${cmd('AssignBerth', { ship: e.id, berth: ship.pin === b.id ? -1 : b.Berth.index })}>${b.Berth.index + 1}</button>`)
         .join('')
-      const html = `<span class="hint">Promise berth</span>${fits || '<span class="hint">none deep enough</span>'}
-        <button class="chip danger" ${cmd('TurnAway', { ship: e.id })}>Turn away</button>`
-      if (acts!.dataset.html !== html) {
-        acts!.dataset.html = html
-        acts!.innerHTML = html
-      }
+      paint(
+        acts!,
+        `<span class="hint">Promise berth</span>${fits || '<span class="hint">none deep enough</span>'}
+        <button class="chip danger" ${cmd('TurnAway', { ship: e.id })}>Turn away</button>`,
+      )
     },
   })
 
@@ -233,7 +232,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
       const ship = berth.ship !== null ? world.getComponent(berth.ship, Ship) : undefined
       let done = 0
       let label = 'free'
-      if (berth.level === 0) label = `build ${moneyShort(berthBuildCost(sim.openBerths()))}`
+      if (berth.level === 0) label = `+ ${moneyShort(berthBuildCost(sim.openBerths()))}`
       else if (ship) {
         done = 1 - (ship.hold.length + ship.inFlight) / Math.max(1, ship.total)
         label = ship.state === 'docking' ? `${ship.name} ⟶` : ship.state === 'undocking' ? `⟵ ${ship.name}` : ship.name
@@ -245,11 +244,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
         if (c.Crane.berth === e.id) dots += `<i class="${CRANE_STATE[c.Crane.state].tone}"></i>`
       }
       const fill = berth.yard.length > 0 ? yardCount(berth.yard) / berth.yard.length : 0
-      const html = `${dots}<span class="yard ${fill > 0.9 ? 'bad' : fill > 0.7 ? 'warn' : ''}" style="--f:${fill.toFixed(2)}"></span>`
-      if (cranes!.dataset.html !== html) {
-        cranes!.dataset.html = html
-        cranes!.innerHTML = html
-      }
+      paint(cranes!, `${dots}<span class="yard ${fill > 0.9 ? 'bad' : fill > 0.7 ? 'warn' : ''}" style="--f:${fill.toFixed(2)}"></span>`)
     },
   })
 
@@ -265,11 +260,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
     update(node, e) {
       const step = e.Clock.step
       const night = isNight(step)
-      const ico = node.firstElementChild as HTMLElement
-      if (ico.dataset.night !== String(night)) {
-        ico.dataset.night = String(night)
-        ico.innerHTML = icon(night ? 'moon' : 'sun')
-      }
+      paint(node.firstElementChild!, icon(night ? 'moon' : 'sun'))
       text(node.querySelector('b')!, clockLabel(step))
       text(node.querySelector('small')!, `Day ${dayOf(step)}`)
     },
@@ -287,11 +278,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
     update(node, e) {
       const w = e.Weather
       setData(node, 'kind', w.kind)
-      const ico = node.firstElementChild as HTMLElement
-      if (ico.dataset.kind !== w.kind) {
-        ico.dataset.kind = w.kind
-        ico.innerHTML = icon(w.kind === 'clear' ? 'sun' : w.kind)
-      }
+      paint(node.firstElementChild!, icon(w.kind === 'clear' ? 'sun' : w.kind))
       text(node.querySelector('b')!, WEATHER_LABEL[w.kind])
       const left = w.until - sim.now()
       const forecast = w.until === 0 || w.next === w.kind ? 'settled' : `${WEATHER_LABEL[w.next].toLowerCase()} in ${spanLabel(left)}`
@@ -371,6 +358,89 @@ const netOf = (m: Money): number => {
   for (const key of INCOME_KEYS) net += m[key]
   for (const key of COST_KEYS) net -= m[key]
   return net
+}
+
+// ── The pipeline strip ──────────────────────────────────────────────────────
+
+/**
+ * The whole port in one line, in the order cargo moves through it. Each stage
+ * is toned by how close it is to being the thing that holds everything up,
+ * which is the question the game keeps asking.
+ */
+export function renderPipeline(harbor: Harbor): string {
+  const { sim } = harbor
+  const now = sim.now()
+  const labor = sim.port(Labor)
+  const gate = sim.port(Gate)
+  const stats = sim.port(Stats)
+
+  let anchored = 0
+  let inbound = 0
+  for (const e of sim.ships.entities) {
+    if (e.Ship.state === 'anchored') anchored++
+    else if (e.Ship.state === 'inbound') inbound++
+  }
+  let lifting = 0
+  let held = 0
+  let down = 0
+  for (const e of sim.cranes.entities) {
+    const state = e.Crane.state
+    if (state === 'cycling') lifting++
+    else if (state === 'blocked' || state === 'unmanned') held++
+    else if (state === 'broken') down++
+  }
+  let yardBoxes = 0
+  let yardRoom = 0
+  for (const e of sim.berths.entities) {
+    yardBoxes += yardCount(e.Berth.yard)
+    yardRoom += e.Berth.yard.length
+  }
+  let stored = 0
+  let capacity = 0
+  for (const e of sim.warehouses.entities) {
+    stored += e.Warehouse.stock.length
+    capacity += e.Warehouse.capacity
+  }
+  const open = sim.openBerths()
+  const hour = hourOfDay(now)
+  const gateOpen = gate.night || (hour >= GATE_OPENS && hour < GATE_CLOSES)
+  const lanesBusy = gate.lanes.filter((until) => until > now).length
+  const perHour = stats.throughput.length > 0 ? stats.throughput[stats.throughput.length - 1]! : stats.hourDelivered
+
+  const tone = (f: number, warn: number, bad: number): string => (f >= bad ? 'bad' : f >= warn ? 'warn' : 'good')
+  const cell = (ico: string, title: string, value: string, sub: string, fraction: number, cls: string, tab: Tab): string =>
+    `<button type="button" class="pipe-cell ${cls}" data-tab="${tab}">
+      <header>${icon(ico)}<span>${title}</span></header>
+      <strong>${value}</strong><small>${sub}</small>${bar(fraction, cls === 'good' ? '' : cls)}
+    </button>`
+  const yardFill = yardRoom === 0 ? 0 : yardBoxes / yardRoom
+  const shedFill = capacity === 0 ? 1 : stored / capacity
+  const cranes = sim.cranes.size
+
+  return [
+    cell(
+      'ship', 'Roadstead', `${anchored} waiting`, inbound > 0 ? `${inbound} on the way` : 'none on the way',
+      open === 0 ? 0 : anchored / (2 * open), anchored > 2 * open ? 'bad' : anchored > open ? 'warn' : 'good', 'berth',
+    ),
+    cell(
+      'crane', 'Cranes', `${lifting} of ${cranes} lifting`,
+      down > 0 ? `${down} broken down` : held > 0 ? `${held} held up` : 'none held up',
+      cranes === 0 ? 0 : lifting / cranes, down > 0 ? 'bad' : held > 0 ? 'warn' : 'good', 'berth',
+    ),
+    cell('box', 'Yards', `${yardBoxes} of ${yardRoom}`, yardFill >= 0.9 ? 'cranes will stop' : 'boxes on the quay', yardFill, tone(yardFill, 0.7, 0.9), 'berth'),
+    cell(
+      'worker', 'Carriers', `${labor.hauling} driving`, `${labor.idle.length} of ${labor.hired} idle`,
+      labor.hired === 0 ? 0 : 1 - labor.idle.length / labor.hired,
+      labor.idle.length === 0 && yardBoxes > 0 ? 'warn' : 'good', 'port',
+    ),
+    cell('shed', 'Sheds', `${stored} of ${capacity}`, capacity === 0 ? 'none built' : shedFill >= 0.9 ? 'carriers will stop' : 'boxes in store', shedFill, capacity === 0 ? 'bad' : tone(shedFill, 0.75, 0.9), 'port'),
+    cell(
+      'truck', 'Gate', gateOpen ? `${lanesBusy} of ${gate.lanes.length} lanes` : 'closed',
+      gateOpen ? `${perHour} boxes an hour` : `opens at ${GATE_OPENS}:00`,
+      gate.lanes.length === 0 ? 0 : lanesBusy / gate.lanes.length,
+      !gateOpen ? 'dim' : gate.lanes.length === 0 ? 'bad' : lanesBusy === gate.lanes.length && shedFill > 0.5 ? 'warn' : 'good', 'port',
+    ),
+  ].join('<i class="pipe-arrow"></i>')
 }
 
 // ── The tabbed panel ────────────────────────────────────────────────────────
@@ -525,11 +595,14 @@ function portTab(harbor: Harbor): string {
   const lanesBusy = gate.lanes.filter((until) => until > now).length
   const unlocked = stage >= STAGE_REEFER
 
-  return `<section class="card"><header><h3>${icon('worker')} Workforce</h3><span class="tag dim">${labor.hired} of ${MAX_WORKERS}</span></header>
+  // "All busy" goes in the header tag, not in the hint under the buttons: a sentence that comes and
+  // goes every few seconds at 64× would re-wrap the hint and move every button below it.
+  const allBusy = busy === labor.hired && labor.hired > 0
+  return `<section class="card"><header><h3>${icon('worker')} Workforce</h3><span class="tag ${allBusy ? 'warn' : 'dim'}">${labor.hired} of ${MAX_WORKERS}${allBusy ? ' · all busy' : ''}</span></header>
       <div class="split">${seg(labor.gangs, 'gang', 'in crane gangs')}${seg(labor.hauling, 'haul', 'driving carriers')}${seg(labor.loading, 'load', 'loading trucks')}${seg(labor.idle.length, 'idle', 'idle')}</div>
       <p class="legend"><i class="gang"></i>gangs ${labor.gangs} <i class="haul"></i>carriers ${labor.hauling} <i class="load"></i>gate ${labor.loading} <i class="idle"></i>idle ${labor.idle.length}</p>
       <div class="row">${hire(-10)}${hire(-1)}${hire(1)}${hire(10)}</div>
-      <p class="hint">${money(HIRE_COST)} to hire, ${money(WAGE_PER_HOUR)}/h each. A crane needs a gang of four; carriers and gate loaders come from whoever is idle.${busy === labor.hired && labor.hired > 0 ? ' <b class="warn">Everyone is busy.</b>' : ''}</p>
+      <p class="hint">${money(HIRE_COST)} to hire, ${money(WAGE_PER_HOUR)}/h each. A crane needs a gang of four; carriers and gate loaders come from whoever is idle.</p>
     </section>
     <section class="card"><header><h3>${icon('shed')} Sheds</h3><span class="tag dim">${stored} of ${capacity} boxes</span></header>
       <div class="shed-grid">${shedTiles || '<p class="blurb">No sheds: boxes pile up in the yards.</p>'}</div>

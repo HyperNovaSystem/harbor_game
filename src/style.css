@@ -209,8 +209,6 @@ main {
 .btn.wide { width: 100%; }
 .btn.poor { opacity: 0.55; }
 .btn.poor small { color: var(--rose); }
-.shake { animation: shake 0.32s; }
-@keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
 
 .bar { display: block; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--mint); transition: width 0.25s linear; }
@@ -574,6 +572,26 @@ main {
 .berth-tile .cranes .yard { margin-left: auto; width: 38px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--sky) calc(var(--f) * 100%), rgba(255, 255, 255, 0.1) 0); }
 .berth-tile .cranes .yard.warn { background: linear-gradient(90deg, var(--amber) calc(var(--f) * 100%), rgba(255, 255, 255, 0.1) 0); }
 .berth-tile .cranes .yard.bad { background: linear-gradient(90deg, var(--rose) calc(var(--f) * 100%), rgba(255, 255, 255, 0.1) 0); }
+
+/* ── Pipeline strip ──────────────────────────────────────────────────────── */
+
+#pipeline { display: flex; align-items: stretch; gap: 0; }
+.pipe-cell {
+  flex: 1 1 0; min-width: 0; display: grid; gap: 2px; align-content: start; text-align: left;
+  padding: 9px 11px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  border-top: 3px solid var(--mint); transition: border-color 0.2s, background 0.2s;
+}
+.pipe-cell:hover { background: rgba(18, 44, 60, 0.95); }
+.pipe-cell header { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.pipe-cell header .icon { width: 15px; height: 15px; color: var(--sky); }
+.pipe-cell strong { font-size: 15px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.pipe-cell small { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+.pipe-cell.warn { border-top-color: var(--amber); }
+.pipe-cell.warn small { color: var(--amber); }
+.pipe-cell.bad { border-top-color: var(--rose); background: rgba(70, 26, 30, 0.5); }
+.pipe-cell.bad small { color: var(--rose); }
+.pipe-cell.dim { border-top-color: var(--faint); opacity: 0.75; }
+.pipe-arrow { flex: none; width: 16px; align-self: center; height: 12px; background: var(--faint); clip-path: polygon(20% 0, 80% 50%, 20% 100%, 20% 68%, 44% 50%, 20% 32%); }
 
 /* ── Right panel ─────────────────────────────────────────────────────────── */
 

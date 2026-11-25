@@ -82,17 +82,13 @@ const dismiss = () =>
     document.getElementById('modal').hidden = true
   })
 
+// A new browser context has no storage, so this is a first visit.
 await page.goto(URL, { waitUntil: 'load' })
-await page.evaluate(() => {
-  localStorage.clear()
-  sessionStorage.clear()
-})
-await page.reload({ waitUntil: 'load' })
 await page.waitForTimeout(500)
 
 // First run.
 let s = await state()
-check('first run opens the how-to-play sheet', s.modal)
+check('first run opens the how-to-play sheet', s.modal && !s.toasts.some((t) => /Welcome back/.test(t)))
 await shot('01-help')
 await page.click('#modal [data-action="close"]')
 check('the sheet closes', !(await state()).modal)
@@ -172,8 +168,56 @@ await page.keyboard.press('KeyE')
 await page.waitForTimeout(150)
 check('E opens the Books tab', (await state()).tab === 'books')
 
+// The pipeline strip leads to the tab where each stage is dealt with.
+await page.click('#pipeline .pipe-cell:has-text("Sheds")')
+check('a pipeline stage opens the tab that deals with it', (await state()).tab === 'port')
+
+// Clicks at the speed of a hand, while the panel repaints under the pointer. (A driver's own
+// click has no time between press and release, and would pass whatever the page did.)
+const policy = () => page.evaluate(() => window.harbor.port(window.harbor.world.lookupComponent('Port')).policy)
+await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 64 }))
+let landed = 0
+let tried = 0
+for (let i = 0; i < 16 && tried < 10; i++) {
+  const [label, id] = tried % 2 === 0 ? ['Quick turns', 'smallest'] : ['First come', 'fifo']
+  await dismiss()
+  const box = await page.locator(`#panel button.choice:has(b:text-is("${label}"))`).boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(120)
+  await page.mouse.up()
+  await page.waitForTimeout(40)
+  if ((await state()).modal) continue // a milestone sheet came up under the pointer: not a fair try
+  tried++
+  if ((await policy()) === id) landed++
+}
+check('clicks land while the panel repaints at 64×', tried === 10 && landed === tried, `${landed} of ${tried}`)
+
+// The keyboard: a focused button keeps the focus through those repaints, and Enter presses it.
+await dismiss()
+await page.locator('#panel button.choice:has(b:text-is("Big ships"))').focus()
+await page.evaluate(() => {
+  window.focused = document.activeElement
+})
+await page.waitForTimeout(700)
+check(
+  'a focused button keeps the focus while the panel repaints',
+  await page.evaluate(() => window.focused.isConnected && document.activeElement === window.focused),
+)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(80)
+check(
+  'Enter presses it, and the focus stays for the next key',
+  (await policy()) === 'largest' && (await page.evaluate(() => document.activeElement === window.focused)),
+)
+await page.evaluate(() => {
+  window.focused.blur()
+  window.harbor.issue('SetSpeed', { scale: 1 })
+})
+
 // The outlook.
 await dismiss()
+await page.click('[data-tab="books"]')
 await page.click('#panel [data-action="forecast"]')
 let forecast = false
 for (let i = 0; i < 120 && !forecast; i++) {

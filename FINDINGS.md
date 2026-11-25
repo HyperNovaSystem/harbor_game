@@ -20,11 +20,12 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.
 - **The browser check is not part of `npm test`.** `npm run e2e` drives the
-  built game in headless Chromium through 28 checks (buttons, refusals, berth
-  promises, hotkeys, tooltips, the outlook, save and reload, the deputy, a new
-  hub port at 64×). It needs a Chromium that `playwright-core` can find, so it
-  is a separate script and the Pages workflow does not run it — nor does the
-  workflow run the unit tests; it only builds.
+  built game in headless Chromium through 32 checks: buttons, refusals, berth
+  promises, hotkeys, clicks at the speed of a hand and keyboard focus while
+  the panel repaints at 64×, tooltips, the outlook, save and reload, the
+  deputy, and a new hub port at 64×. It needs a Chromium that
+  `playwright-core` can find, so it is a separate script. The Pages workflow
+  runs neither it nor the unit tests; it only builds.
 
 ### Known limits
 
@@ -36,6 +37,13 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 - **Starting an outlook at hub size hitches three times** (one `restore()`
   per branch, about 80 ms each). A worker would cure it; the branch code is
   already DOM-free.
+- **Panels change shape when the port does.** A ship coming alongside or a
+  crane bought adds lines to the Berth tab, so a button can move while the
+  pointer is on its way to it. The press itself is safe: nothing under the
+  pointer changes until the click. Text that comes and goes on its own is kept
+  out of wrapping paragraphs. Patching goes by position, so if a list gains
+  an item above a focused button, the focus passes to its neighbour. Keys on
+  list items would fix that.
 - **One autosave and one manual slot.** No named saves, no export or import.
   Saves from the 0.1 build are ignored (new storage prefix), not migrated.
 - **Hotkeys are read from the DOM, not `@domecs/input`**, because of engine
@@ -82,6 +90,16 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 - **Ships could be sent to, or stranded at, a berth with no crane** (found by
   the soak test and fixed 2026-11-25). The dispatcher now skips a berth with
   nothing on its rails, and the last crane cannot be moved away from a ship.
+- **Clicks were lost while the panels repainted** (found and fixed
+  2026-11-25; engine finding H-7). The panels were rewritten with `innerHTML`
+  a few times a second, so a button pressed at the speed of a hand was often
+  replaced before it was released, and the click never fired: 3 of 12 were
+  lost at 64×. A focused button lost the focus on every repaint, so the
+  panels could not be worked from the keyboard while the clock ran. `paint`
+  now patches the page in place and holds off while a button is held down.
+  The "everyone is busy" warning, which re-wrapped its paragraph and moved the
+  buttons below it, now sits in the card's header. 0 of 200 such clicks lost
+  at any speed; `test/paint.test.ts` and `npm run e2e` check it.
 - **Standing orders made the outcome depend on the frame rate** (found and
   fixed 2026-11-25; engine finding H-17). They were rules that emitted a
   command; they are now rules that write a field, acted on in the fixed
