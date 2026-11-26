@@ -12,7 +12,7 @@ berths, sheds, staff and the gate, and work through a four-milestone charter
 from a two-berth feeder port to the hub of the coast.
 
 ```sh
-npm install     # expects the engine checked out beside this repo, at ../domecs
+npm install     # expects the engine checked out beside this repo, at ../domecs (3.0.0: main)
 npm run dev     # play
 npm test        # typecheck, then the test suite (about a minute)
 npm run build
@@ -124,7 +124,7 @@ Sky, sea, weather and night are CSS; the artwork is inline SVG. There are no
 image files.
 
 The side panel and the pipeline strip sum up many entities at once, so they
-are drawn as strings and patched into the page (`paint` in `src/ui/dom.ts`).
+are drawn as strings and patched into the page (`paint`, from `@domecs/dom`).
 A button keeps its focus through a repaint, and nothing under the pointer
 changes while it is being pressed.
 
@@ -140,4 +140,5 @@ header, so a load refuses an old save by reading one line), `@domecs/rules`
 - [`FINDINGS.md`](FINDINGS.md) — what is unfinished or untested in this app.
 - `../domecs/doc/FINDINGS_harbor.md`, in the engine repo — what building it
   turned up in the engine: seven defects, eleven gaps, four proposals and the
-  measurements behind them.
+  measurements behind them, all fixed in engine 3.0.0, which this build
+  runs on; and what moving onto 3.0.0 turned up (§7).
