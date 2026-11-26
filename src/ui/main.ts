@@ -333,13 +333,17 @@ world.on(ShipDeparted, (e) => {
 world.on(MilestoneReached, (e) => {
   // The panel stays where the player had it (a milestone can land in the middle of a purchase);
   // the sheet says what opened and offers the Charter tab.
-  showModal(
-    `<h2>${icon('flag')} ${esc(e.title)}</h2>
-     <p>Milestone ${e.stage} of ${MILESTONES.length} reached.</p>
-     <p class="unlocks">Now open: ${MILESTONES[e.stage - 1]!.unlocks.map(esc).join(' · ')}</p>
-     <div class="row"><button class="btn primary" data-action="close">Carry on</button><button class="btn" data-action="see-charter">See the charter</button></div>`,
-    sim.port(Charter).won ? '' : 'slim',
-  )
+  const show = (): void =>
+    showModal(
+      `<h2>${icon('flag')} ${esc(e.title)}</h2>
+       <p>Milestone ${e.stage} of ${MILESTONES.length} reached.</p>
+       <p class="unlocks">Now open: ${MILESTONES[e.stage - 1]!.unlocks.map(esc).join(' · ')}</p>
+       <div class="row"><button class="btn primary" data-action="close">Carry on</button><button class="btn" data-action="see-charter">See the charter</button></div>`,
+      sim.port(Charter).won ? '' : 'slim',
+    )
+  // Another sheet (help, New port) is the player's: the milestone waits for it to close.
+  if (modalEl.hidden) show()
+  else waitingSheets.push(show)
 })
 world.on(GameOver, (e) => {
   issue('SetSpeed', { scale: 0 })
@@ -372,8 +376,15 @@ function showModal(html: string, cls = ''): void {
   modalEl.innerHTML = `<div class="sheet">${html}</div>`
   modalEl.hidden = false
 }
+/** Milestone sheets that landed while another sheet was open, shown as each closes. */
+const waitingSheets: Array<() => void> = []
+// A loaded port's milestones are not the abandoned one's.
+world.signals.restored.subscribe(() => {
+  waitingSheets.length = 0
+})
 function closeModal(): void {
   modalEl.hidden = true
+  waitingSheets.shift()?.()
 }
 modalEl.addEventListener('click', (ev) => {
   if (ev.target === modalEl) closeModal()

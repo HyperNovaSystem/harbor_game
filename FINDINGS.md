@@ -53,17 +53,6 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   finding H-16. All durations are written in port minutes, so changing it
   back is one constant. (Fixed on the engine's `fix/harbor-findings` branch,
   not merged yet.)
-- **A milestone sheet replaces whatever sheet is open.** The
-  `MilestoneReached` handler calls `showModal`, so a milestone that lands
-  while the New-port or help sheet is up swaps it out, and the player loses
-  the dialog they were using. `npm run e2e` meets it now and then: after the
-  deputy has run at 16×, the "Harbour licence" milestone can land in the
-  150 ms between opening New port and clicking Hub sandbox, and the click
-  waits for a button that is gone (2 of 5 runs on 2026-11-26; a probe caught
-  the milestone sheet replacing the New-port sheet at step 11,471). The
-  simulation is not at fault — a deputy career run hashes the same on the
-  engine before and after the Harbor fixes. Fix: hold milestone sheets while
-  another sheet is open, and show them when it closes.
 - **The first two milestones can be reached without touching anything.** The
   starting port copes with stage-0 traffic by itself. Arguably fine as a
   gentle start; the third milestone needs berths, which need decisions.
@@ -81,6 +70,15 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 - **No sound.**
 
 ## Resolved
+
+- **A milestone sheet replaced whatever sheet was open** (fixed 2026-11-26).
+  `MilestoneReached` called `showModal`, so a milestone landing while the
+  New-port or help sheet was up swapped it out, and `npm run e2e` failed now
+  and then at "New → Hub sandbox" (2 of 5 runs). A milestone now waits for
+  the open sheet to close, and a restore drops any that were waiting (through
+  the engine's `signals.restored`). The e2e also pauses the port before
+  starting a new one: a sheet can open on its own while the port runs at 16×.
+  32/32 on five runs in a row.
 
 - **Restore did not rehydrate the sim's closure ref arrays** (`src/sim.ts`,
   2026-06-10). `createHarbor` captured `shipIds`, `containerIds` and the rest

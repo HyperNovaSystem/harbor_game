@@ -298,7 +298,9 @@ await page.waitForTimeout(4000)
 check('the deputy takes the con and acts', (await state()).toasts.some((t) => /[Dd]eputy/.test(t)))
 await shot('06-deputy')
 
-// A new port.
+// A new port. Pause first: at 16× with the deputy a milestone sheet can open
+// at any moment, over the button about to be clicked.
+await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 0 }))
 await dismiss()
 await page.click('[data-action="new"]')
 await page.waitForTimeout(150)
