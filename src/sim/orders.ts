@@ -8,12 +8,16 @@
  * it out with exactly the code the `ServiceCrane` / `RepairCrane` commands
  * use (works.ts). Policy is data; the mechanism is shared.
  *
- * Why not have the rule emit the command? A rule's `emit` is delivered at the
- * next *tick*, and a tick holds however many fixed steps the frame happened
- * to need — one at 1×, seventeen at 64×. A command issued that way lands at a
- * different step depending on the frame rate, and the port would stop being
- * a pure function of (seed, commands). Writing a field and acting on it in
- * the fixed phase keeps it one.
+ * The rules look once a port minute (`rateHz`, on a step of their own: a
+ * crane wears over hours, so a minute's delay costs nothing).
+ *
+ * Why not have the rule emit an order for a fixed event system? Engine 3.0
+ * makes that frame-rate independent (H-17: an emit in step k is handled in
+ * step k + 1), but the order would then be in flight between two steps, and
+ * `@domecs/persist`'s `save()` snapshots without pending events: a save
+ * taken in that gap would drop the order, and the restored port would
+ * diverge from the one that was saved. Writing a field and acting on it in
+ * the same step leaves nothing in flight.
  *
  * The rules are always installed and read their on/off switch from the port's
  * `Orders` component, so the set of systems never changes at run time and a
@@ -24,17 +28,21 @@ import { installRules, type RuleDef } from '@domecs/rules'
 import { COMPONENTS, Crane } from './components.js'
 import { AUTO_SERVICE_BELOW, REPAIR_COST, SERVICE_COST } from './data.js'
 import type { Sim } from './sim.js'
+import { STEP_HZ } from './time.js'
 import { rushRepair, serviceCrane } from './works.js'
 
 /** Rules run after the port's own machinery within a step, and the works crew after the rules. */
 const ORDERS_PRIORITY = 70
 const WORKS_PRIORITY = 75
+/** Once a port minute, on its thirteenth step: clear of the other once-a-minute systems (systems.ts). */
+const ONCE_A_MINUTE = { rateHz: 1, phase: STEP_HZ - 13 }
 
 export const ORDER_RULES: readonly RuleDef[] = [
   {
     name: 'order:preventive-maintenance',
     schedule: 'fixed',
     priority: ORDERS_PRIORITY,
+    ...ONCE_A_MINUTE,
     query: ['Crane'],
     // Cheap self-checks first: the cross-entity reads only run for a crane that is due.
     when:
@@ -46,6 +54,7 @@ export const ORDER_RULES: readonly RuleDef[] = [
     name: 'order:rush-repairs',
     schedule: 'fixed',
     priority: ORDERS_PRIORITY,
+    ...ONCE_A_MINUTE,
     query: ['Crane'],
     when:
       'Crane.state == "broken" && Crane.order == ""' +
