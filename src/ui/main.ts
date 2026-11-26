@@ -59,9 +59,11 @@ const inspector = createInspector({ bufferSize: 128 })
 const inspecting = world.use(inspector.plugin)
 if (!inspecting.ok) console.warn(`[harbor] inspector failed to install: ${describeError(inspecting.error)}`)
 
-// Each save carries its format, and a load refuses one this build cannot read (saves.ts).
+// Each save carries its format, and a load refuses one this build cannot read, saying why
+// (saves.ts). The 0.1 build saved here too, without a format: its autosave is refused at boot,
+// with that reason, and the next autosave replaces it.
 const storage = createLocalStorageStorage('harbor-authority:')
-// Builds before format 3 kept the format in the key instead; their slots are megabytes of quota.
+// The unreleased format-2 builds kept the format in the key instead; their slots are megabytes of quota.
 try {
   for (const slot of ['autosave', 'manual']) for (const key of [slot, `${slot}.meta`]) localStorage.removeItem(`harbor-authority/2:${key}`)
 } catch {

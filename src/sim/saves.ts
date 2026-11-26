@@ -50,12 +50,19 @@ export interface Saver {
   remove(slot: string): Result<void, DomecsError>
 }
 
-/** Why this build will not load the save with `header`, or null when it will. */
+/**
+ * Why this build will not load the save with `header`, or null when it will.
+ * A save with no format at all is the 0.1 build's: it wrote plain snapshots
+ * under the same storage key.
+ */
 export function saveRefusal(header: SaveHeader): string | null {
-  if (header.meta?.game !== SAVE_GAME) return 'it is not a Harbor Authority save'
+  const game = header.meta?.game
+  if (game !== undefined && game !== SAVE_GAME) return 'it is not a Harbor Authority save'
+  if (header.appVersion === undefined) return 'it was saved by an early version of Harbor Authority, which this one cannot read'
   if (header.appVersion !== SAVE_FORMAT) {
-    return `it was saved by another version of Harbor Authority (format ${String(header.appVersion ?? 'unknown')}; this one reads ${SAVE_FORMAT})`
+    return `it was saved by another version of Harbor Authority (format ${String(header.appVersion)}; this one reads ${SAVE_FORMAT})`
   }
+  if (game !== SAVE_GAME) return 'it is not a Harbor Authority save'
   return null
 }
 

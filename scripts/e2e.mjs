@@ -299,6 +299,24 @@ check(
 check('…and says so', after.toasts.some((t) => /Welcome back/.test(t)))
 check('the how-to-play sheet does not come back', !after.modal)
 
+// A player of the 0.1 build (on Pages before this one) comes back with its
+// autosave: a plain snapshot under the same key, with no format. Plant one
+// after the shell's own save on the way out, and reload.
+await page.evaluate(() => {
+  const legacy = JSON.stringify({ ...window.harbor.world.snapshot(), version: 3, meta: { savedAt: 1 } })
+  const plant = () => localStorage.setItem('harbor-authority:autosave', legacy)
+  document.addEventListener('visibilitychange', plant)
+  window.addEventListener('pagehide', plant)
+})
+await page.reload({ waitUntil: 'load' })
+await page.waitForTimeout(600)
+const upgraded = await state()
+check(
+  'a 0.1 autosave is refused at boot, saying why, and a new port opens',
+  upgraded.toasts.some((t) => /early version of Harbor Authority/.test(t)) && upgraded.now < before.now,
+  `step ${upgraded.now}; ${upgraded.toasts.join(' | ')}`,
+)
+
 // The deputy.
 await page.click('[data-action="deputy"]')
 await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 16 }))

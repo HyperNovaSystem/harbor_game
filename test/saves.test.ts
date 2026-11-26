@@ -101,13 +101,17 @@ describe('saving a port', () => {
     save(h.world, storage, 'old', { codec: columnarCodec, appVersion: SAVE_FORMAT - 1, meta: { game: SAVE_GAME } })
     save(h.world, storage, 'alien', { appVersion: SAVE_FORMAT, meta: { game: 'lighthouse' } })
     save(h.world, storage, 'bare', {})
+    // What the 0.1 build left under the same storage key: JSON.stringify of a
+    // 2.x snapshot, with no format and no game.
+    storage.write('v01', JSON.stringify({ ...h.world.snapshot(), version: 3, meta: { savedAt: NOW } }))
     h.run(HOUR)
     const before = strict(h.world)
     const saver = createSaver(h.world, h.sim, storage)
     for (const [slot, why] of [
       ['old', `another version of Harbor Authority (format ${SAVE_FORMAT - 1}; this one reads ${SAVE_FORMAT})`],
       ['alien', 'not a Harbor Authority save'],
-      ['bare', 'not a Harbor Authority save'],
+      ['bare', 'an early version of Harbor Authority, which this one cannot read'],
+      ['v01', 'an early version of Harbor Authority, which this one cannot read'],
     ] as const) {
       const r = saver.load(slot)
       expect(r.ok, slot).toBe(false)

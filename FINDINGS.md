@@ -20,10 +20,10 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.
 - **The browser check is not part of `npm test`.** `npm run e2e` drives the
-  built game in headless Chromium through 33 checks: buttons, refusals, berth
+  built game in headless Chromium through 34 checks: buttons, refusals, berth
   promises, hotkeys, clicks at the speed of a hand and keyboard focus while
-  the panel repaints at 64×, tooltips, the outlook, save and reload, the
-  deputy, and a new hub port at 64×. It needs a Chromium that
+  the panel repaints at 64×, tooltips, the outlook, save and reload, an
+  autosave from the 0.1 build, the deputy, and a new hub port at 64×. It needs a Chromium that
   `playwright-core` can find, so it is a separate script. The Pages workflow
   runs neither it nor the unit tests; it only builds.
 
@@ -45,8 +45,10 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   an item above a focused button, the focus passes to its neighbour. Keys on
   list items would fix that.
 - **One autosave and one manual slot.** No named saves, no export or import.
-  Saves from before format 3 are deleted at boot, not migrated; a save of
-  another format is refused, and the player is told why.
+  Nothing is migrated: a save of another format is refused, and the player is
+  told why. The 0.1 build's autosave (the same storage key, no format) is
+  refused at boot that way, and the next autosave replaces it; the
+  unreleased format-2 builds' slots are deleted at boot.
 - **The first two milestones can be reached without touching anything.** The
   starting port copes with stage-0 traffic by itself. Arguably fine as a
   gentle start; the third milestone needs berths, which need decisions.
