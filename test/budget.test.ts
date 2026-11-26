@@ -78,22 +78,33 @@ describe('performance budget (exemplar #2)', () => {
     const made = performance.now() - t0
     const { world, setup: sim } = branch.value
 
-    // The outlook steps its branches by hand: this is why. One step through
-    // runBranch costs a strict hash of the whole world, plus more per probe.
+    // What a slice of the outlook pays (engine H-18): a step through runBranch
+    // without the final hash costs about what world.step does; the first
+    // call with probes proves each read-only with strict hashes, once.
+    const step = { steps: 1, dt: FIXED_STEP, finalHash: false } as const
+    const probes = { delivered: () => sim.port(Stats).delivered, now: () => sim.now() }
     t0 = performance.now()
-    const bare = runBranch(world, { steps: 1 })
+    const bare = runBranch(world, step)
     const one = performance.now() - t0
     t0 = performance.now()
-    const probed = runBranch(world, { steps: 1, probes: { delivered: () => sim.port(Stats).delivered, now: () => sim.now() } })
+    const proving = runBranch(world, { ...step, probes })
+    const proved = performance.now() - t0
+    t0 = performance.now()
+    const probed = runBranch(world, { ...step, probes })
     const withProbes = performance.now() - t0
     t0 = performance.now()
     world.step(FIXED_STEP)
     const direct = performance.now() - t0
-    if (!bare.ok || !probed.ok) throw new Error('runBranch failed')
+    t0 = performance.now()
+    const hashed = runBranch(world, { steps: 1, dt: FIXED_STEP })
+    const withHash = performance.now() - t0
+    if (!bare.ok || !proving.ok || !probed.ok || !hashed.ok) throw new Error('runBranch failed')
     console.log(
-      `hub branch: createBranch ${made.toFixed(0)} ms; one step by runBranch ${one.toFixed(0)} ms, ` +
-        `with two probes ${withProbes.toFixed(0)} ms; one step by world.step ${direct.toFixed(2)} ms`,
+      `hub branch: createBranch ${made.toFixed(0)} ms; one step by runBranch ${one.toFixed(2)} ms ` +
+        `(${withHash.toFixed(0)} ms with the final hash), with two probes ${proved.toFixed(0)} ms the first time ` +
+        `and ${withProbes.toFixed(2)} ms after; one step by world.step ${direct.toFixed(2)} ms`,
     )
-    expect(direct).toBeLessThan(one)
+    expect(one).toBeLessThan(withHash)
+    expect(withProbes).toBeLessThan(proved)
   })
 })
