@@ -12,7 +12,6 @@ import {
   defineComponent,
   defineEvent,
   defineResource,
-  type ComponentOptions,
   type Entity,
 } from '@domecs/core'
 import {
@@ -22,16 +21,6 @@ import {
   type WeatherKind,
 } from './data.js'
 import { START_STEP } from './time.js'
-
-/**
- * `defineComponent<T, 'Name'>('Name')` needs the name twice to keep it as a
- * literal type (which is what makes `view.Ship` typed in tuple queries). This
- * curried form states it once.
- */
-const component =
-  <T>() =>
-  <const N extends string>(name: N, options?: ComponentOptions<T>) =>
-    defineComponent<T, N>(name, options)
 
 /** Bumped whenever a component changes shape; saves from another format are not loaded. */
 export const SAVE_FORMAT = 2
@@ -54,7 +43,7 @@ export interface PortData {
   /** Ships are numbered in the order they appear; FIFO berthing reads this. */
   shipSeq: number
 }
-export const Port = component<PortData>()('Port', {
+export const Port = defineComponent.of<PortData>()('Port', {
   defaults: {
     name: 'Port Meridian',
     format: SAVE_FORMAT,
@@ -85,7 +74,7 @@ export interface ClockData {
   /** Fixed steps since midnight of day 1 (15 per port minute). */
   step: number
 }
-export const Clock = component<ClockData>()('Clock', { defaults: { step: START_STEP } })
+export const Clock = defineComponent.of<ClockData>()('Clock', { defaults: { step: START_STEP } })
 
 /** Ledger categories. Income first, then costs; all amounts are positive. */
 export interface Money {
@@ -118,7 +107,7 @@ export interface LedgerData {
   hour: number
   day: number
 }
-export const Ledger = component<LedgerData>()('Ledger', {
+export const Ledger = defineComponent.of<LedgerData>()('Ledger', {
   defaults: {
     cash: START_CASH, today: noMoney(), yesterday: noMoney(), total: noMoney(), history: [], hour: -1, day: -1,
   },
@@ -136,7 +125,7 @@ export interface WeatherData {
   /** The coming storm has been announced. */
   warned: boolean
 }
-export const Weather = component<WeatherData>()('Weather', {
+export const Weather = defineComponent.of<WeatherData>()('Weather', {
   defaults: { kind: 'clear', since: 0, until: 0, next: 'clear', stormSteps: 0, warned: false },
 })
 
@@ -148,7 +137,7 @@ export interface LaborData {
   hauling: number
   loading: number
 }
-export const Labor = component<LaborData>()('Labor', {
+export const Labor = defineComponent.of<LaborData>()('Labor', {
   defaults: { idle: [], hired: 0, gangs: 0, hauling: 0, loading: 0 },
 })
 
@@ -161,7 +150,7 @@ export interface GateData {
   /** Round-robin position over the warehouses. */
   cursor: number
 }
-export const Gate = component<GateData>()('Gate', {
+export const Gate = defineComponent.of<GateData>()('Gate', {
   defaults: { lanes: [], night: false, rail: false, nextTrain: 0, cursor: 0 },
 })
 
@@ -173,7 +162,7 @@ export interface CharterData {
   lost: Defeat
   nextOfferAt: number
 }
-export const Charter = component<CharterData>()('Charter', {
+export const Charter = defineComponent.of<CharterData>()('Charter', {
   defaults: { stage: 0, won: false, lost: '', nextOfferAt: 0 },
 })
 
@@ -198,7 +187,7 @@ export interface StatsData {
   /** Ships at anchor at the top of each port hour; newest last, 48 kept. */
   queue: number[]
 }
-export const Stats = component<StatsData>()('Stats', {
+export const Stats = defineComponent.of<StatsData>()('Stats', {
   defaults: {
     arrivals: 0, berthed: 0, departed: 0, onTime: 0, late: 0, diverted: 0, turnedAway: 0,
     unloaded: 0, stored: 0, delivered: 0, spoiled: 0, commands: 0,
@@ -212,7 +201,7 @@ export interface OrdersData {
   reeferFirst: boolean
   holdInStorm: boolean
 }
-export const Orders = component<OrdersData>()('Orders', {
+export const Orders = defineComponent.of<OrdersData>()('Orders', {
   defaults: { autoService: false, autoRepair: false, reeferFirst: true, holdInStorm: true },
 })
 
@@ -226,7 +215,7 @@ export interface LogData {
   entries: LogEntry[]
 }
 /** The harbour master's log. Events are transient; this is what survives a save. */
-export const Log = component<LogData>()('Log', { defaults: { entries: [] } })
+export const Log = defineComponent.of<LogData>()('Log', { defaults: { entries: [] } })
 export const LOG_LIMIT = 80
 
 // ── The quay ────────────────────────────────────────────────────────────────
@@ -245,7 +234,7 @@ export interface BerthData {
    */
   yard: number[]
 }
-export const Berth = component<BerthData>()('Berth', {
+export const Berth = defineComponent.of<BerthData>()('Berth', {
   defaults: { index: 0, level: 0, state: 'closed', ship: null, yard: [] },
 })
 
@@ -279,7 +268,7 @@ export interface ShipData {
   charterWindow: number
   expedited: boolean
 }
-export const Ship = component<ShipData>()('Ship', {
+export const Ship = defineComponent.of<ShipData>()('Ship', {
   defaults: {
     name: '', line: 0, klass: 0, state: 'inbound', seq: 0, berth: null, pin: null,
     since: 0, until: 0, anchoredAt: 0, stormMark: 0, laytime: 0, dues: 0,
@@ -303,7 +292,7 @@ export interface ContainerData {
   /** Step at which a reefer spoils; 0 = no deadline (not perishable, or in a cold store). */
   spoilAt: number
 }
-export const Container = component<ContainerData>()('Container', {
+export const Container = defineComponent.of<ContainerData>()('Container', {
   defaults: { kind: 0, line: 0, livery: 0, state: 'aboard', holder: 0, slot: 0, since: 0, spoilAt: 0 },
 })
 
@@ -340,7 +329,7 @@ export interface CraneData {
   /** What a standing order wants done to this crane; the works system acts on it and clears it. */
   order: CraneOrder
 }
-export const Crane = component<CraneData>()('Crane', {
+export const Crane = defineComponent.of<CraneData>()('Crane', {
   defaults: {
     index: 0, berth: 0, state: 'idle', tier: 1, condition: 1, moves: 0, gang: [],
     load: null, fromSlot: 0, toSlot: 0, t0: 0, pickAt: 0, dropAt: 0, doneAt: 0, until: 0, order: '',
@@ -358,7 +347,7 @@ export interface WorkerData {
   since: number
   until: number
 }
-export const Worker = component<WorkerData>()('Worker', {
+export const Worker = defineComponent.of<WorkerData>()('Worker', {
   defaults: { job: 'idle', target: null, berth: null, dest: null, since: 0, until: 0 },
 })
 
@@ -371,7 +360,7 @@ export interface WarehouseData {
   /** Space promised to carriers already on their way. */
   inbound: number
 }
-export const Warehouse = component<WarehouseData>()('Warehouse', {
+export const Warehouse = defineComponent.of<WarehouseData>()('Warehouse', {
   defaults: { index: 0, cold: false, capacity: 0, stock: [], inbound: 0 },
 })
 
@@ -387,17 +376,17 @@ export interface OfferData {
   window: number
   expires: number
 }
-export const Offer = component<OfferData>()('Offer', {
+export const Offer = defineComponent.of<OfferData>()('Offer', {
   defaults: { name: '', line: 0, klass: 0, teu: 0, bonus: 0, penalty: 0, window: 0, expires: 0 },
 })
 
 // ── Presentation state (never saved) ────────────────────────────────────────
 
 /** On the focused berth's stage, so it gets a DOM node. Everything else simulates unseen. */
-export const OnStage = component<Record<string, never>>()('OnStage', { defaults: {}, transient: true })
+export const OnStage = defineComponent.of<Record<string, never>>()('OnStage', { defaults: {}, transient: true })
 
 /** One of the ships listed in the roadstead panel, with its place in the queue. */
-export const Listed = component<{ rank: number }>()('Listed', { defaults: { rank: 0 }, transient: true })
+export const Listed = defineComponent.of<{ rank: number }>()('Listed', { defaults: { rank: 0 }, transient: true })
 
 export interface TelemetryData {
   entities: number
@@ -406,7 +395,7 @@ export interface TelemetryData {
   saveStep: number
 }
 /** Counters for the status bar; derived every frame, so not part of a save. */
-export const Telemetry = component<TelemetryData>()('Telemetry', {
+export const Telemetry = defineComponent.of<TelemetryData>()('Telemetry', {
   defaults: { entities: 0, staged: 0, saveBytes: 0, saveStep: 0 },
   transient: true,
 })
