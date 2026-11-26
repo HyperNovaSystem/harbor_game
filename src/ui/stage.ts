@@ -5,16 +5,21 @@
  * transient `OnStage` tag — a few hundred of the port's thousands. Things
  * that move (ships, cranes, carriers) are redrawn every frame from schedules
  * the sim already stores (`since`, `until`, `t0`, `doneAt`), interpolated with
- * the fixed-step remainder, so motion is smooth at 60 Hz although the port
- * only ticks at 16. Containers are change-gated: a box is touched only when
- * it changes hands.
+ * the fixed-step remainder (`world.time.alpha`), so motion is smooth at 60 Hz
+ * although the port only ticks at 15. Containers are change-gated: a box is
+ * touched only when it changes hands.
  *
- * Views mount flat into a slot, but a container belongs *to* something — a
- * deck, a spreader, a carrier — and should ride along with it. So the box
- * view re-parents its element into its holder's element (see `place`).
+ * A container belongs *to* something — a ship's deck, a crane's spreader, a
+ * carrier's bed, by its state — and should ride along with it. The engine's
+ * nested views (`ViewDef.parent`) hang a view's elements in *one* other view,
+ * so the box view re-parents its element itself (see `place`), which also
+ * keeps the element, and its landing animation, from one holder to the next.
+ *
+ * Mounted elements carry `data-entity` (`@domecs/dom`); the pointer handlers
+ * read it back with `entityOf`.
  */
 import type { Entity } from '@domecs/core'
-import { defineView, type ViewDef } from '@domecs/dom'
+import { defineView, entityOf, type ViewDef } from '@domecs/dom'
 import {
   Berth,
   Container,
@@ -159,7 +164,7 @@ export function createStage(
     create(e) {
       const ship = e.Ship
       const line = LINES[ship.line % LINES.length]!
-      const node = el('div', 'ship', { 'data-eid': String(e.id) })
+      const node = el('div', 'ship')
       setVar(node, '--hull', line.hull)
       setVar(node, '--trim', line.trim)
       setVar(node, '--funnel-x', px(houseLeft(ship.klass) + 29))
@@ -193,7 +198,7 @@ export function createStage(
     query: [OnStage, Crane] as const,
     changedOn: { mode: 'legacy' },
     create(e) {
-      const node = el('div', 'crane', { 'data-eid': String(e.id) })
+      const node = el('div', 'crane')
       node.innerHTML = `${craneSvg()}<div class="trolley"><div class="cable"></div><div class="spreader"></div></div>
         <div class="crane-tag"></div>`
       parts.set(e.id, { root: node, spreader: node.querySelector<HTMLElement>('.spreader')! })
@@ -235,7 +240,7 @@ export function createStage(
     query: [OnStage, Worker] as const,
     changedOn: { mode: 'legacy' },
     create(e) {
-      const node = el('div', 'worker', { 'data-eid': String(e.id) })
+      const node = el('div', 'worker')
       node.innerHTML = `<div class="docker">${workerSvg()}</div><div class="carrier">${carrierSvg()}<div class="bed"></div></div>`
       parts.set(e.id, { root: node, bed: node.querySelector<HTMLElement>('.bed')! })
       return node
@@ -342,7 +347,7 @@ export function createStage(
     changedOn: { mode: 'explicit', types: [Container] },
     create(e) {
       const box = e.Container
-      const node = el('div', `box k${box.kind}`, { 'data-eid': String(e.id) })
+      const node = el('div', `box k${box.kind}`)
       const line = LINES[box.line % LINES.length]!
       setVar(node, '--c', line.boxes[box.livery % 3]!)
       boxEls.set(e.id, node)
@@ -359,10 +364,6 @@ export function createStage(
   })
 
   // ── Pointer: tips and selection ───────────────────────────────────────────
-  const entityAt = (target: EventTarget | null): Entity | null => {
-    const hit = target instanceof Element ? target.closest<HTMLElement>('[data-eid]') : null
-    return hit ? Number(hit.dataset.eid) : null
-  }
   const describe = (id: Entity): string => {
     const ship = world.getComponent(id, Ship)
     if (ship) {
@@ -387,8 +388,8 @@ export function createStage(
     return ''
   }
   root.addEventListener('pointermove', (ev) => {
-    const id = entityAt(ev.target)
-    const html = id !== null ? describe(id) : ''
+    const id = entityOf(ev.target)
+    const html = id !== undefined ? describe(id) : ''
     if (!html) {
       tip.hidden = true
       return
@@ -405,10 +406,10 @@ export function createStage(
     tip.hidden = true
   })
   root.addEventListener('click', (ev) => {
-    const id = entityAt(ev.target)
+    const id = entityOf(ev.target)
     // A box selects what holds it; clicking open water clears the selection.
-    const box = id !== null ? world.getComponent(id, Container) : undefined
-    hooks.select(box ? box.holder : id)
+    const box = id !== undefined ? world.getComponent(id, Container) : undefined
+    hooks.select(box ? box.holder : (id ?? null))
   })
 
   // ── Per frame: sky and weather ────────────────────────────────────────────

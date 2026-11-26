@@ -137,15 +137,20 @@ export function panelViews(harbor: Harbor): ViewDef[] {
   const { world, sim } = harbor
   const selected = (): Entity | null => world.getResource(Focus)!.selected
 
-  /** One waiting ship. Redrawn every frame: its laytime bar is always moving. */
+  /**
+   * One waiting ship. Redrawn every frame: its laytime bar is always moving.
+   * Kept in queue order in the DOM itself (engine H-10), so the keyboard and
+   * a screen reader go down the list as it is shown.
+   */
   const roadstead = defineView({
     slot: 'roadstead',
     query: [Listed, Ship] as const,
     changedOn: { mode: 'legacy' },
+    order: (e) => e.Listed.rank,
     create(e) {
       const ship = e.Ship
       const line = LINES[ship.line % LINES.length]!
-      const node = el('div', 'ship-row', { 'data-eid': String(e.id), 'data-select': String(e.id) })
+      const node = el('div', 'ship-row', { 'data-select': String(e.id) })
       setVar(node, '--hull', line.hull)
       setVar(node, '--trim', line.trim)
       node.innerHTML = `
@@ -160,7 +165,6 @@ export function panelViews(harbor: Harbor): ViewDef[] {
       const klass = shipClass(ship.klass)
       const lay = laytime(harbor, ship)
       const open = selected() === e.id
-      node.style.order = String(e.Listed.rank)
       setData(node, 'state', ship.state)
       setClass(node, 'charter', ship.charter)
       setClass(node, 'open', open)

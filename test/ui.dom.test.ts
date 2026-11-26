@@ -83,7 +83,7 @@ describe('the stage', () => {
     h.act(FocusBerth, { index: 1 })
     expect($('#stage .ship')).toHaveLength(1)
     expect($('#stage .crane')).toHaveLength(1)
-    expect($('#stage .ship')[0]!.dataset.eid).toBe(String(h.sim.berthAt(1)!.berth.ship))
+    expect($('#stage .ship')[0]!.dataset.entity).toBe(String(h.sim.berthAt(1)!.berth.ship))
     expect($('#stage .berth-sign')[0]!.textContent).toBe('BERTH 2')
   })
 
@@ -94,7 +94,7 @@ describe('the stage', () => {
     })
     const { h, $ } = page
     const holderOf = (id: number): string => {
-      const node = $(`#stage .box[data-eid="${id}"]`)[0]
+      const node = $(`#stage .box[data-entity="${id}"]`)[0]
       return node?.parentElement?.className ?? '(not drawn)'
     }
     const seen = new Set<string>()
@@ -123,7 +123,7 @@ describe('the stage', () => {
     const { h, $ } = page
     h.run(40 * MIN, 16)
     expect(h.port(Telemetry).entities).toBeGreaterThan(18_000)
-    const nodes = $('#stage [data-eid]').length
+    const nodes = $('#stage [data-entity]').length
     expect(nodes).toBeGreaterThan(40)
     expect(nodes).toBeLessThan(400)
     expect($('#roadstead .ship-row')).toHaveLength(LISTED_SHIPS)

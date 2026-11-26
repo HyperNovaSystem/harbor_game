@@ -152,7 +152,7 @@ await dismiss()
 const row = page.locator('#roadstead .ship-row[data-state="anchored"]').first()
 check('a waiting ship is listed in the roadstead', (await row.count()) > 0)
 if ((await row.count()) > 0) {
-  const id = Number(await row.getAttribute('data-eid'))
+  const id = Number(await row.getAttribute('data-entity'))
   await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 0 }))
   await row.click()
   await page.waitForTimeout(150)
@@ -266,7 +266,7 @@ if ((await crane.count()) > 0) {
 }
 const drawn = await page.evaluate(() => ({
   // every staged entity has one node; the berth's own (its painted ground) is not selectable
-  nodes: document.querySelectorAll('#stage [data-eid], #stage .berth-ground').length,
+  nodes: document.querySelectorAll('#stage [data-entity], #stage .berth-ground').length,
   staged: Number(/(\d+) on stage/.exec(document.getElementById('status-sim').textContent)?.[1] ?? -1),
 }))
 check('the stage draws exactly the entities tagged for it', drawn.nodes === drawn.staged, JSON.stringify(drawn))
