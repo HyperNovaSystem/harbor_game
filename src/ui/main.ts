@@ -435,11 +435,11 @@ function showNewGame(): void {
 }
 
 // ── Hotkeys ─────────────────────────────────────────────────────────────────
-// Read from the DOM, not from @domecs/input: its snapshot drops a key that is
-// pressed and released inside one frame, and at 64× on a busy port a frame is
-// long enough for a quick tap to do exactly that (see FINDINGS_harbor.md).
-// A plain listener also works while the clock is stopped, which a `tick`
-// system would not.
+// A DOM listener rather than @domecs/input: a hotkey issues a command through
+// world.action, which runs a tick of its own and so cannot be called from a
+// system or a tick hook, and it has to work while the clock is stopped, when
+// tick systems do not run. (The plugin's trouble with a tap shorter than a
+// frame, engine finding H-1, is fixed in engine 3.0.)
 
 const TAB_KEYS: Record<string, Tab> = { KeyQ: 'berth', KeyW: 'port', KeyE: 'books', KeyR: 'charter', KeyT: 'log' }
 let resumeScale = 1

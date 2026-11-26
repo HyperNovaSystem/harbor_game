@@ -45,10 +45,8 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   an item above a focused button, the focus passes to its neighbour. Keys on
   list items would fix that.
 - **One autosave and one manual slot.** No named saves, no export or import.
-  Saves from the 0.1 build are ignored (new storage prefix), not migrated.
-- **Hotkeys are read from the DOM, not `@domecs/input`**, because of engine
-  finding H-1 (a quick tap is dropped). Go back to the plugin when that is
-  fixed. (Fixed on the engine's `fix/harbor-findings` branch, not merged yet.)
+  Saves from before format 3 are deleted at boot, not migrated; a save of
+  another format is refused, and the player is told why.
 - **The first two milestones can be reached without touching anything.** The
   starting port copes with stage-0 traffic by itself. Arguably fine as a
   gentle start; the third milestone needs berths, which need decisions.
@@ -67,6 +65,11 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 
 ## Resolved
 
+- **Hotkeys were read from the DOM because `@domecs/input` dropped quick
+  taps** (settled 2026-11-26). Engine 3.0 fixed the tap (H-1), but the
+  hotkeys stay a DOM listener: each issues a command through `world.action`,
+  which runs a tick of its own and cannot be called from a system or tick
+  hook, and they must work while the port is paused.
 - **The step rate was 16 Hz, not the exemplar's 15** (fixed 2026-11-26).
   Engine 2.x lost a fixed step now and then with a step that is not exact in
   binary (H-16), so Harbor ran at 1/16 s. Engine 3.0 counts steps off the time
@@ -114,8 +117,11 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   now patches the page in place and holds off while a button is held down.
   The "everyone is busy" warning, which re-wrapped its paragraph and moved the
   buttons below it, now sits in the card's header. 0 of 200 such clicks lost
-  at any speed; `test/paint.test.ts` and `npm run e2e` check it.
+  at any speed; `test/paint.test.ts` and `npm run e2e` check it. Since engine
+  3.0, `paint` and `watchPresses` are `@domecs/dom`'s, ported from here.
 - **Standing orders made the outcome depend on the frame rate** (found and
   fixed 2026-11-25; engine finding H-17). They were rules that emitted a
   command; they are now rules that write a field, acted on in the fixed
-  phase.
+  phase. Engine 3.0's fixed event systems would make an emitted order
+  frame-rate independent, but it would be in flight between two steps, where
+  a save drops it (`src/sim/orders.ts`).
