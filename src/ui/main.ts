@@ -381,9 +381,12 @@ function showModal(html: string, cls = ''): void {
 }
 /** Milestone sheets that landed while another sheet was open, shown as each closes. */
 const waitingSheets: Array<() => void> = []
-// A loaded port's milestones are not the abandoned one's.
+// A loaded port's milestones, and its outlook, are not the abandoned one's.
 world.signals.restored.subscribe(() => {
   waitingSheets.length = 0
+  // An outlook is of the port it was made from; a load replaces that port.
+  outlook = null
+  paintPanel(true)
 })
 function closeModal(): void {
   modalEl.hidden = true

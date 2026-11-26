@@ -20,7 +20,7 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.
 - **The browser check is not part of `npm test`.** `npm run e2e` drives the
-  built game in headless Chromium through 32 checks: buttons, refusals, berth
+  built game in headless Chromium through 33 checks: buttons, refusals, berth
   promises, hotkeys, clicks at the speed of a hand and keyboard focus while
   the panel repaints at 64×, tooltips, the outlook, save and reload, the
   deputy, and a new hub port at 64×. It needs a Chromium that
@@ -65,6 +65,11 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 
 ## Resolved
 
+- **An outlook outlived a Load** (fixed 2026-11-26). The Books tab kept the
+  forecast made of the port before the load, and one still being worked out
+  went on stepping branches of the old snapshot. The engine's
+  `signals.restored` (3.0) now drops it, with the waiting milestone sheets;
+  `npm run e2e` checks it (33/33 on five runs in a row).
 - **Hotkeys were read from the DOM because `@domecs/input` dropped quick
   taps** (settled 2026-11-26). Engine 3.0 fixed the tap (H-1), but the
   hotkeys stay a DOM listener: each issues a command through `world.action`,
