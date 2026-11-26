@@ -13,19 +13,14 @@ import {
   BuildBerth,
   BuildWarehouse,
   BuyCrane,
-  Charter,
-  Gate,
   Hire,
-  Labor,
-  Ledger,
-  Orders,
   RepairCrane,
   SetOrder,
-  Stats,
   UpgradeBerth,
   UpgradeCrane,
   UpgradeGate,
-} from './components.js'
+} from './commands.js'
+import { Charter, Gate, Labor, Ledger, Orders, Stats } from './components.js'
 import {
   BERTH_UPKEEP_PER_HOUR,
   COLD_REFIT_COST,

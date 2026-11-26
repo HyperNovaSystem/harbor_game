@@ -412,116 +412,8 @@ export const Focus = defineResource<FocusData, 'Focus'>('Focus', {
   transient: true,
 })
 
-// ── Commands ────────────────────────────────────────────────────────────────
-// Everything a player or an agent can do. Each declares a schema, so
-// `world.action` / `bridge.act` reject a malformed payload before it runs.
-
-const entity = (description: string) => ({ kind: 'number' as const, min: 0, step: 1, description })
-
-export const SetSpeed = defineEvent<{ scale: number }>('SetSpeed', {
-  description: 'Set the time scale: 0 pauses, then 1, 4, 16 or 64.',
-  schema: { fields: { scale: { kind: 'number', min: 0, max: 64 } } },
-})
-export const FocusBerth = defineEvent<{ index: number }>('FocusBerth', {
-  description: 'Put a berth on stage (0-based index). Only the focused berth is rendered.',
-  schema: { fields: { index: { kind: 'number', min: 0, step: 1 } } },
-})
-export const AssignBerth = defineEvent<{ ship: Entity; berth: number }>('AssignBerth', {
-  description: 'Promise a waiting ship to a berth (0-based index), or release the promise with berth -1.',
-  schema: { fields: { ship: entity('A ship that is inbound or at anchor.'), berth: { kind: 'number', min: -1, step: 1 } } },
-})
-export const SetPolicy = defineEvent<{ policy: DispatchPolicy }>('SetPolicy', {
-  description: 'Choose how the dispatcher picks the next ship for a free berth.',
-  schema: { fields: { policy: { kind: 'enum', options: ['fifo', 'express', 'smallest', 'largest'] } } },
-})
-export const TurnAway = defineEvent<{ ship: Entity }>('TurnAway', {
-  description: 'Send a ship at anchor to another port. Costs a little reputation; a ship left to give up costs more.',
-  schema: { fields: { ship: entity('A ship at anchor.') } },
-})
-export const Expedite = defineEvent<{ ship: Entity }>('Expedite', {
-  description: 'Pay overtime so the cranes work a berthed ship about a third faster.',
-  schema: { fields: { ship: entity('A berthed ship.') } },
-})
-export const BuyCrane = defineEvent<{ berth: number }>('BuyCrane', {
-  description: 'Buy a Mk I crane for a berth (0-based index) that has room on its rails.',
-  schema: { fields: { berth: { kind: 'number', min: 0, step: 1 } } },
-})
-export const MoveCrane = defineEvent<{ crane: Entity; berth: number }>('MoveCrane', {
-  description: 'Trundle an idle crane along the quay to another berth. It is out of action while it moves.',
-  schema: { fields: { crane: entity('The crane to move.'), berth: { kind: 'number', min: 0, step: 1 } } },
-})
-export const UpgradeCrane = defineEvent<{ crane: Entity }>('UpgradeCrane', {
-  description: 'Refit an idle crane to the next mark: faster lifts.',
-  schema: { fields: { crane: entity('The crane to refit.') } },
-})
-export const ServiceCrane = defineEvent<{ crane: Entity }>('ServiceCrane', {
-  description: 'Take an idle crane out for preventive maintenance; it comes back factory fresh.',
-  schema: { fields: { crane: entity('The crane to service.') } },
-})
-export const RepairCrane = defineEvent<{ crane: Entity }>('RepairCrane', {
-  description: 'Pay the works crew to fix a broken crane now instead of when they get to it.',
-  schema: { fields: { crane: entity('The broken crane.') } },
-})
-export const BuildBerth = defineEvent<{ berth: number }>('BuildBerth', {
-  description: 'Open a closed berth (0-based index) at level 1.',
-  schema: { fields: { berth: { kind: 'number', min: 0, step: 1 } } },
-})
-export const UpgradeBerth = defineEvent<{ berth: number }>('UpgradeBerth', {
-  description: 'Deepen a berth one level: bigger ships, a bigger yard and one more crane. The berth must be empty.',
-  schema: { fields: { berth: { kind: 'number', min: 0, step: 1 } } },
-})
-export const BuildWarehouse = defineEvent<{ cold?: boolean }>('BuildWarehouse', {
-  description: 'Build a warehouse; cold: true builds a cold store that stops reefers spoiling.',
-  schema: { fields: { cold: { kind: 'boolean' } } },
-})
-export const RefitWarehouse = defineEvent<{ warehouse: Entity }>('RefitWarehouse', {
-  description: 'Convert a warehouse into a cold store.',
-  schema: { fields: { warehouse: entity('The warehouse to refit.') } },
-})
-export const Hire = defineEvent<{ count: number }>('Hire', {
-  description: 'Hire workers (positive count) or lay off idle ones (negative count).',
-  schema: { fields: { count: { kind: 'number', min: -500, max: 500, step: 1 } } },
-})
-export const UpgradeGate = defineEvent<{ what: 'lane' | 'night' | 'rail' }>('UpgradeGate', {
-  description: 'Add a truck lane, open the gate at night, or lay the rail spur.',
-  schema: { fields: { what: { kind: 'enum', options: ['lane', 'night', 'rail'] } } },
-})
-export const SetOrder = defineEvent<{ order: keyof OrdersData; enabled: boolean }>('SetOrder', {
-  description: 'Switch a standing order on or off.',
-  schema: {
-    fields: {
-      order: { kind: 'enum', options: ['autoService', 'autoRepair', 'reeferFirst', 'holdInStorm'] },
-      enabled: { kind: 'boolean' },
-    },
-  },
-})
-export const AnswerOffer = defineEvent<{ offer: Entity; accept: boolean }>('AnswerOffer', {
-  description: 'Accept or decline a rush charter.',
-  schema: { fields: { offer: entity('The offer.'), accept: { kind: 'boolean' } } },
-})
-export const SummonShip = defineEvent<{ teu?: number; klass?: number; charter?: boolean }>('SummonShip', {
-  description: 'Sandbox and test control: put a ship straight into the roadstead.',
-  schema: {
-    fields: {
-      teu: { kind: 'number', min: 1, max: 400, step: 1 },
-      klass: { kind: 'number', min: 0, max: 2, step: 1 },
-      charter: { kind: 'boolean' },
-    },
-  },
-})
-
-export const COMMANDS = [
-  SetSpeed, FocusBerth, AssignBerth, SetPolicy, TurnAway, Expedite, BuyCrane, MoveCrane, UpgradeCrane,
-  ServiceCrane, RepairCrane, BuildBerth, UpgradeBerth, BuildWarehouse, RefitWarehouse, Hire, UpgradeGate,
-  SetOrder, AnswerOffer, SummonShip,
-] as const
-
 // ── What the port tells you back ────────────────────────────────────────────
 
-/** A command that could not be carried out, with the reason to show the player. */
-export const Rejected = defineEvent<{ command: string; reason: string }>('Rejected', {
-  schema: { fields: { command: { kind: 'string' }, reason: { kind: 'string' } } },
-})
 /** Something worth a toast. The same text goes into the durable {@link Log}. */
 export const Notice = defineEvent<{ tone: Tone; text: string; entity?: Entity }>('Notice', {
   schema: {
@@ -553,7 +445,7 @@ export const GameOver = defineEvent<{ won: boolean; reason: string }>('GameOver'
   schema: { fields: { won: { kind: 'boolean' }, reason: { kind: 'string' } } },
 })
 
-export const REPORTS = [Rejected, Notice, ShipDeparted, MilestoneReached, GameOver] as const
+export const REPORTS = [Notice, ShipDeparted, MilestoneReached, GameOver] as const
 
 export const COMPONENTS = [
   Port, Clock, Ledger, Weather, Labor, Gate, Charter, Stats, Orders, Log,

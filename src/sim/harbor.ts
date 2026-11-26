@@ -16,20 +16,8 @@ import {
   type EventType,
   type World,
 } from '@domecs/core'
-import {
-  Berth,
-  COMMANDS,
-  COMPONENTS,
-  Container,
-  Crane,
-  Focus,
-  REPORTS,
-  Rejected,
-  Ship,
-  Warehouse,
-  Worker,
-} from './components.js'
-import { registerCommands } from './commands.js'
+import { Berth, COMPONENTS, Container, Crane, Focus, REPORTS, Ship, Warehouse, Worker } from './components.js'
+import { COMMANDS } from './commands.js'
 import { foundPort, type FoundOptions } from './found.js'
 import { registerOrders } from './orders.js'
 import { createSim, type Sim } from './sim.js'
@@ -46,14 +34,16 @@ export interface HarborOptions extends FoundOptions {
   headless?: boolean
 }
 
-/** Register every type and system of the sim on `world`. Spawns nothing. */
+/**
+ * Register every type and system of the sim on `world`. Spawns nothing.
+ * Registering the commands installs their handlers (`command:<Name>`).
+ */
 export function installHarbor(world: World): Sim {
   const registered = world.register(...COMPONENTS, ...COMMANDS, ...REPORTS, Focus)
   if (!registered.ok) {
     throw new Error(`harbor: ${registered.error.registry} name "${registered.error.name}" is already taken in this world`)
   }
   const sim = createSim(world)
-  registerCommands(sim)
   registerSystems(sim)
   registerOrders(sim)
   return sim
@@ -101,8 +91,8 @@ export interface Harbor {
   /** A component of the port singleton. */
   port<T>(type: ComponentType<T>): T
   /**
-   * Issue a command and report whether the port carried it out. This is
-   * `world.action` with the verdict read from the {@link Rejected} report.
+   * Issue a command and report whether the port carried it out: its
+   * handler's verdict, or the schema's refusal of the payload. One tick.
    */
   act<T>(type: EventType<T>, payload: T): ActionResult
   /** Advance `steps` fixed steps, `chunk` to a tick (commands and notices are delivered per tick). */
@@ -139,16 +129,7 @@ export function harborOf(world: World, sim: Sim, stage: StageSync): Harbor {
       return world.listEntities([Container])
     },
     port: (type) => sim.port(type),
-    act(type, payload) {
-      return world.action(type, payload, {
-        resolve: ({ events }) => {
-          const refusal = events.find((e) => e.type === Rejected)
-          return refusal
-            ? { accepted: false, reason: (refusal.payload as { reason: string }).reason }
-            : { accepted: true }
-        },
-      })
-    },
+    act: (type, payload) => world.action(type, payload),
     run(steps, chunk = MIN) {
       let left = Math.max(0, Math.round(steps))
       while (left > 0) {

@@ -20,7 +20,6 @@ import {
   Notice,
   Offer,
   Port,
-  Rejected,
   Ship,
   Stats,
   Warehouse,
@@ -79,8 +78,6 @@ export interface Sim {
   rateService(mark: number): void
   /** Write the harbour master's log and raise a toast. */
   notice(tone: Tone, text: string, entity?: Entity): void
-  /** Refuse a command, with the reason to show whoever issued it. */
-  reject(command: string, reason: string): void
 
   berthAt(index: number): { id: Entity; berth: BerthData } | undefined
   openBerths(): number
@@ -95,6 +92,18 @@ export interface Sim {
   takeWorker(): Entity | undefined
   /** Put a worker back in the idle pool. */
   idleWorker(id: Entity): void
+}
+
+const sims = new WeakMap<World, Sim>()
+
+/**
+ * The {@link Sim} of a world `installHarbor` set up: how a command handler,
+ * defined once for every world, finds the one it is running in.
+ */
+export function simOf(world: World): Sim {
+  const sim = sims.get(world)
+  if (sim === undefined) throw new Error('harbor: this world has no harbor installed (installHarbor)')
+  return sim
 }
 
 export function createSim(world: World): Sim {
@@ -155,9 +164,6 @@ export function createSim(world: World): Sim {
       if (log.entries.length > LOG_LIMIT) log.entries.splice(0, log.entries.length - LOG_LIMIT)
       sim.touch(Log)
       world.emit(Notice, entity === undefined ? { tone, text } : { tone, text, entity })
-    },
-    reject(command, reason) {
-      world.emit(Rejected, { command, reason })
     },
 
     berthAt(index) {
@@ -259,6 +265,7 @@ export function createSim(world: World): Sim {
       sim.touch(Labor)
     },
   }
+  sims.set(world, sim)
   return sim
 }
 

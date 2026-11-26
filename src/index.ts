@@ -1,5 +1,6 @@
 /** Harbor Authority — the headless simulation. The browser shell lives in `./ui`. */
 export * from './sim/components.js'
+export * from './sim/commands.js'
 export * from './sim/data.js'
 export * from './sim/found.js'
 export * from './sim/forecast.js'

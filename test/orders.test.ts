@@ -5,11 +5,11 @@ import {
   HOUR,
   Ledger,
   MIN,
+  Notice,
   ORDER_RULES,
   Orders,
   REPAIR_COST,
   REPAIR_STEPS,
-  Rejected,
   SERVICE_COST,
   SERVICE_STEPS,
   SLOW_REPAIR_STEPS,
@@ -19,9 +19,12 @@ import {
 } from '../src/index.js'
 import { crane, violations } from './helpers.js'
 
-function refusals(h: Harbor): string[] {
+/** What the port complained about: warnings and alarms raised for the harbour master. */
+function complaints(h: Harbor): string[] {
   const out: string[] = []
-  h.world.on(Rejected, (e) => out.push(`${e.command}: ${e.reason}`))
+  h.world.on(Notice, (e) => {
+    if (e.tone === 'warn' || e.tone === 'bad') out.push(e.text)
+  })
   return out
 }
 
@@ -38,7 +41,7 @@ describe('standing orders', () => {
 
   it('preventive maintenance sends a worn, idle crane for service — once', () => {
     const h = createHarbor({ scenario: 'bare', berths: [1], cranes: [1], cash: 50_000 })
-    const refused = refusals(h)
+    const nagged = complaints(h)
     const [craneId] = h.craneIds
     crane(h, craneId!).condition = AUTO_SERVICE_BELOW - 0.05
     h.run(5 * MIN)
@@ -52,7 +55,7 @@ describe('standing orders', () => {
     expect(crane(h, craneId!).condition).toBe(1)
     expect(crane(h, craneId!).order).toBe('')
     expect(h.port(Ledger).total.repairs).toBe(SERVICE_COST) // paid for exactly once
-    expect(refused).toEqual([])
+    expect(nagged).toEqual([])
     expect(violations(h)).toEqual([])
   })
 
@@ -74,13 +77,13 @@ describe('standing orders', () => {
 
   it('does not nag when the port cannot pay', () => {
     const h = createHarbor({ scenario: 'bare', berths: [1], cranes: [1], cash: SERVICE_COST - 1_000 })
-    const refused = refusals(h)
+    const nagged = complaints(h)
     h.act(SetOrder, { order: 'autoService', enabled: true })
     const [craneId] = h.craneIds
     crane(h, craneId!).condition = 0.2
     h.run(30 * MIN)
     expect(crane(h, craneId!).state).toBe('idle')
-    expect(refused).toEqual([])
+    expect(nagged).toEqual([])
     h.port(Ledger).cash = 20_000
     h.run(2 * MIN)
     expect(crane(h, craneId!).state).toBe('service')
@@ -88,7 +91,7 @@ describe('standing orders', () => {
 
   it('rush repairs pay the works crew the moment a crane breaks', () => {
     const h = createHarbor({ scenario: 'bare', berths: [1], cranes: [1], cash: 50_000 })
-    const refused = refusals(h)
+    const nagged = complaints(h)
     h.act(SetOrder, { order: 'autoRepair', enabled: true })
     expect(h.port(Orders).autoRepair).toBe(true)
     const [craneId] = h.craneIds
@@ -101,6 +104,6 @@ describe('standing orders', () => {
     h.run(REPAIR_STEPS + MIN)
     expect(crane(h, craneId!).state).toBe('idle')
     expect(h.port(Ledger).total.repairs).toBe(REPAIR_COST)
-    expect(refused).toEqual([])
+    expect(nagged).toEqual([])
   })
 })

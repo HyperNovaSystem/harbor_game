@@ -98,12 +98,15 @@ containers: a step of the 20,000-entity hub costs about 0.1 ms, against the
 1 ms it has at 64×.
 
 Everything a player can do is one of twenty **commands** (`src/sim/commands.ts`),
-each an event with a schema and a description. The buttons issue them by
-name; so can an agent, through the engine's bridge:
+each a `defineCommand`: a description, a schema the engine checks before any
+tick (a missing field, a fraction, a crane id that names no crane), and a
+handler whose verdict — done, or refused with the reason — is what the
+command returns. The buttons issue them by name; so can an agent, through
+the engine's bridge:
 
 ```js
 harbor.bridge.observe().manifest.events   // every command, with its fields
-harbor.issue('BuyCrane', { berth: 1 })    // false, and a toast, if the port refuses
+harbor.issue('BuyCrane', { berth: 1 })    // false, and a toast with the reason, if the port refuses
 harbor.run(60 * 16)                       // an hour of port time, now
 ```
 

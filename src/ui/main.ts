@@ -21,7 +21,6 @@ import {
   MilestoneReached,
   Notice,
   Port,
-  Rejected,
   Ship,
   ShipDeparted,
   Telemetry,
@@ -356,8 +355,6 @@ world.on(GameOver, (e) => {
          <div class="row"><button class="btn primary" data-action="new-career">Found a new port</button><button class="btn" data-action="close">Look around</button></div>`,
   )
 })
-// A refusal that nobody asked about on screen (a hotkey, the console) still deserves a word.
-world.on(Rejected, (e) => console.info(`[harbor] ${e.command} refused: ${e.reason}`))
 
 function floatCash(amount: number, label: string): void {
   // One at a time: at 64× ships leave faster than the eye can read.
