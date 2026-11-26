@@ -22,14 +22,17 @@ import {
 } from './data.js'
 import { START_STEP } from './time.js'
 
-/** Bumped whenever a component changes shape; saves from another format are not loaded. */
-export const SAVE_FORMAT = 2
+/**
+ * Bumped whenever a component, or the save's layout, changes shape. Each save
+ * records it as its `appVersion`, and a load refuses a save of another
+ * format, saying why (saves.ts).
+ */
+export const SAVE_FORMAT = 3
 
 // ── The port (one entity carries all of these) ──────────────────────────────
 
 export interface PortData {
   name: string
-  format: number
   /** Sandbox ports have no charter, no bankruptcy and infinitely patient ships. */
   sandbox: boolean
   /** Random traffic on/off, and its rate multiplier. */
@@ -46,7 +49,6 @@ export interface PortData {
 export const Port = defineComponent.of<PortData>()('Port', {
   defaults: {
     name: 'Port Meridian',
-    format: SAVE_FORMAT,
     sandbox: false,
     arrivals: true,
     arrivalScale: 1,
@@ -58,7 +60,6 @@ export const Port = defineComponent.of<PortData>()('Port', {
   schema: {
     fields: {
       name: { kind: 'string' },
-      format: { kind: 'number', readonly: true },
       sandbox: { kind: 'boolean' },
       arrivals: { kind: 'boolean', description: 'Whether the shipping lines send random traffic.' },
       arrivalScale: { kind: 'number', min: 0, description: 'Multiplier on the arrival rate.' },

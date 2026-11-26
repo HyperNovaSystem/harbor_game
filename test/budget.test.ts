@@ -63,7 +63,7 @@ describe('performance budget (exemplar #2)', () => {
     const saved = saver.save('autosave', 0)
     const ms = performance.now() - t0
     if (!saved.ok) throw new Error('save failed')
-    console.log(`hub save: ${saved.value.entities} entities, ${(saved.value.bytes / 1024).toFixed(0)} KB in ${ms.toFixed(0)} ms`)
+    console.log(`hub save: ${hub.port(Telemetry).entities} entities, ${(saved.value.bytes / 1024).toFixed(0)} KB in ${ms.toFixed(0)} ms`)
     expect(saved.value.bytes).toBeLessThan(2_000_000) // two slots fit in localStorage
     expect(ms).toBeLessThan(1_000)
   })

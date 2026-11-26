@@ -59,8 +59,14 @@ const inspector = createInspector({ bufferSize: 128 })
 const inspecting = world.use(inspector.plugin)
 if (!inspecting.ok) console.warn(`[harbor] inspector failed to install: ${describeError(inspecting.error)}`)
 
-// The prefix carries the save format: an older build's saves are simply not seen.
-const storage = createLocalStorageStorage('harbor-authority/2:')
+// Each save carries its format, and a load refuses one this build cannot read (saves.ts).
+const storage = createLocalStorageStorage('harbor-authority:')
+// Builds before format 3 kept the format in the key instead; their slots are megabytes of quota.
+try {
+  for (const slot of ['autosave', 'manual']) for (const key of [slot, `${slot}.meta`]) localStorage.removeItem(`harbor-authority/2:${key}`)
+} catch {
+  // storage that cannot be touched cannot be cleaned up either
+}
 const saver = createSaver(world, sim, storage)
 
 let bootNote = ''

@@ -128,8 +128,10 @@ changes while it is being pressed.
 
 Engine packages used: `@domecs/core` (world, fixed schedule, own RNG streams,
 resources, commands, branches, replay, the agent bridge), `@domecs/dom`,
-`@domecs/persist` (storage adapters and migrations, under a packed save
-format), `@domecs/rules` (standing orders) and `@domecs/inspector`.
+`@domecs/persist` (saves in the columnar codec — the 20,000-entity hub is
+under 1 MB — with the game's format and a menu summary in each save's
+header, so a load refuses an old save by reading one line), `@domecs/rules`
+(standing orders) and `@domecs/inspector`.
 
 ## Findings
 
