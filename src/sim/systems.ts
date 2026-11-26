@@ -11,7 +11,6 @@ import { dmath, entry, type Entity, type Rng } from '@domecs/core'
 import {
   Berth,
   Charter,
-  Clock,
   Container,
   Crane,
   GameOver,
@@ -95,12 +94,11 @@ import {
   type WeatherKind,
 } from './data.js'
 import { isOver, type Sim } from './sim.js'
-import { DAY, HOUR, MIN, hourOfDay, spanLabel } from './time.js'
+import { DAY, HOUR, MIN, STEP_HZ, hourOfDay, spanLabel } from './time.js'
 import { placeSlot, topSlots } from './yard.js'
 
 /** Run order inside a fixed step; lower runs first. Commands sit at -100, rules at 70. */
 export const PRIORITY = {
-  clock: -50,
   weather: -40,
   arrivals: -30,
   traffic: -20,
@@ -113,18 +111,22 @@ export const PRIORITY = {
   charter: 50,
 } as const
 
+/**
+ * A system that runs `times` a port minute, first on step `first` (1-based)
+ * of each period. The sub-rate systems each take a step of their own (engine
+ * H-14: `phase`), in priority order — the once-a-minute ones on steps 1, 3, 5,
+ * 7, 9 and 11 of the minute, the five-a-minute ones on one step each — rather
+ * than all landing on the minute's last step together.
+ */
+function perMinute(times: number, first: number): { rateHz: number; phase: number } {
+  const period = STEP_HZ / times
+  return { rateHz: times, phase: period - first }
+}
+
 const money = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`
 
 export function registerSystems(sim: Sim): void {
   const { world } = sim
-
-  // ── Clock ────────────────────────────────────────────────────────────────
-  // The engine gives a fixed system the frame's time, not the sub-step's, so
-  // the port keeps its own step counter. Everything else reads this.
-  world.system('harbor:clock', { schedule: 'fixed', priority: PRIORITY.clock }, () => {
-    sim.port(Clock).step += 1
-    sim.touch(Clock)
-  })
 
   // ── Weather ──────────────────────────────────────────────────────────────
   const spell = (kind: WeatherKind, rand: Rng): number => {
@@ -138,7 +140,7 @@ export function registerSystems(sim: Sim): void {
 
   world.system(
     'harbor:weather',
-    { schedule: 'fixed', rateHz: 1, rng: 'own', priority: PRIORITY.weather },
+    { schedule: 'fixed', ...perMinute(1, 1), rng: 'own', priority: PRIORITY.weather },
     ({ rand }) => {
       const weather = sim.port(Weather)
       const now = sim.now()
@@ -218,7 +220,7 @@ export function registerSystems(sim: Sim): void {
 
   world.system(
     'harbor:arrivals',
-    { schedule: 'fixed', rateHz: 1, rng: 'own', priority: PRIORITY.arrivals },
+    { schedule: 'fixed', ...perMinute(1, 3), rng: 'own', priority: PRIORITY.arrivals },
     ({ rand }) => {
       const port = sim.port(Port)
       // One draw per port minute whatever happens, so the stream does not
@@ -292,7 +294,7 @@ export function registerSystems(sim: Sim): void {
     world.emit(ShipDeparted, { ship: id, name: ship.name, payout, onTime: late === 0, lateSteps: late })
   }
 
-  world.system('harbor:traffic', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.traffic }, () => {
+  world.system('harbor:traffic', { schedule: 'fixed', ...perMinute(5, 1), priority: PRIORITY.traffic }, () => {
     const now = sim.now()
     const port = sim.port(Port)
     const weather = sim.port(Weather)
@@ -362,7 +364,7 @@ export function registerSystems(sim: Sim): void {
   // ── Dispatch: which ship gets the free berth ─────────────────────────────
   const fits = (ship: ShipData, berth: BerthData): boolean => shipClass(ship.klass).berthLevel <= berth.level
 
-  world.system('harbor:dispatch', { schedule: 'fixed', rateHz: 1, priority: PRIORITY.dispatch }, () => {
+  world.system('harbor:dispatch', { schedule: 'fixed', ...perMinute(1, 5), priority: PRIORITY.dispatch }, () => {
     const weather = sim.port(Weather)
     if (weather.kind === 'storm') return
     // A berth nobody can unload at is no use to a ship: it needs a crane on its rails.
@@ -581,7 +583,7 @@ export function registerSystems(sim: Sim): void {
     return found
   }
 
-  world.system('harbor:gate', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.gate }, () => {
+  world.system('harbor:gate', { schedule: 'fixed', ...perMinute(5, 2), priority: PRIORITY.gate }, () => {
     const gate = sim.port(Gate)
     const now = sim.now()
     const sheds = sim.warehouses.entities
@@ -675,7 +677,7 @@ export function registerSystems(sim: Sim): void {
     return best
   }
 
-  world.system('harbor:labor', { schedule: 'fixed', rateHz: 4, priority: PRIORITY.labor }, () => {
+  world.system('harbor:labor', { schedule: 'fixed', ...perMinute(5, 3), priority: PRIORITY.labor }, () => {
     const now = sim.now()
     const labor = sim.port(Labor)
     const stats = sim.port(Stats)
@@ -783,7 +785,7 @@ export function registerSystems(sim: Sim): void {
   })
 
   // ── The books ────────────────────────────────────────────────────────────
-  world.system('harbor:books', { schedule: 'fixed', rateHz: 1, priority: PRIORITY.books }, () => {
+  world.system('harbor:books', { schedule: 'fixed', ...perMinute(1, 7), priority: PRIORITY.books }, () => {
     const now = sim.now()
     const ledger = sim.port(Ledger)
     const stats = sim.port(Stats)
@@ -835,7 +837,7 @@ export function registerSystems(sim: Sim): void {
   // ── Rush charters ────────────────────────────────────────────────────────
   world.system(
     'harbor:offers',
-    { schedule: 'fixed', rateHz: 1, rng: 'own', priority: PRIORITY.offers },
+    { schedule: 'fixed', ...perMinute(1, 9), rng: 'own', priority: PRIORITY.offers },
     ({ rand }) => {
       const now = sim.now()
       const charter = sim.port(Charter)
@@ -890,7 +892,7 @@ export function registerSystems(sim: Sim): void {
     return true
   }
 
-  world.system('harbor:charter', { schedule: 'fixed', rateHz: 1, priority: PRIORITY.charter }, () => {
+  world.system('harbor:charter', { schedule: 'fixed', ...perMinute(1, 11), priority: PRIORITY.charter }, () => {
     const charter = sim.port(Charter)
     const port = sim.port(Port)
     // A port that has won its charter plays on without a verdict hanging over it.

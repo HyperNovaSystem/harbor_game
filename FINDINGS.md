@@ -49,10 +49,6 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 - **Hotkeys are read from the DOM, not `@domecs/input`**, because of engine
   finding H-1 (a quick tap is dropped). Go back to the plugin when that is
   fixed. (Fixed on the engine's `fix/harbor-findings` branch, not merged yet.)
-- **The step rate is 16 Hz, not the exemplar's 15**, because of engine
-  finding H-16. All durations are written in port minutes, so changing it
-  back is one constant. (Fixed on the engine's `fix/harbor-findings` branch,
-  not merged yet.)
 - **The first two milestones can be reached without touching anything.** The
   starting port copes with stage-0 traffic by itself. Arguably fine as a
   gentle start; the third milestone needs berths, which need decisions.
@@ -71,6 +67,15 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 
 ## Resolved
 
+- **The step rate was 16 Hz, not the exemplar's 15** (fixed 2026-11-26).
+  Engine 2.x lost a fixed step now and then with a step that is not exact in
+  binary (H-16), so Harbor ran at 1/16 s. Engine 3.0 counts steps off the time
+  owed: Harbor is back at 15 Hz (64× is sixteen steps a frame), its own
+  `Clock` component and the system that counted it are gone (the clock is
+  `world.time.fixedTick`, H-3), and the sub-rate systems — now five a minute,
+  not four, since a rate must divide the step rate — each run on a step of
+  their own (`phase`, H-14). The determinism test holds over 40 port hours at
+  one, sixteen and seventeen steps a frame.
 - **A milestone sheet replaced whatever sheet was open** (fixed 2026-11-26).
   `MilestoneReached` called `showModal`, so a milestone landing while the
   New-port or help sheet was up swapped it out, and `npm run e2e` failed now

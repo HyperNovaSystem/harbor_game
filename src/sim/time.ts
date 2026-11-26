@@ -9,13 +9,13 @@
  */
 
 /**
- * Fixed steps per scaled second. The exemplar suggests 15; this is 16 so that
- * the step, 1/16 s, is exact in binary. The engine counts fixed steps from an
- * accumulated float, and with a step like 1/15 or 1/60 that sum drifts until a
- * frame comes up one step short (see FINDINGS_harbor.md, H-16). With 1/16
- * every frame of n steps runs exactly n, however the steps are batched.
+ * Fixed steps per scaled second: the exemplar's 15. The engine counts fixed
+ * steps off the time still owed rather than off a growing float total (3.0,
+ * engine finding H-16), so a frame of n steps runs exactly n whatever the
+ * step — 2.x skipped one now and then, which is why Harbor ran at 16 Hz.
+ * At 64× and 60 fps that is sixteen steps a frame.
  */
-export const STEP_HZ = 16
+export const STEP_HZ = 15
 /** Steps in one port minute (one scaled second at 1×). */
 export const MIN = STEP_HZ
 export const HOUR = 60 * MIN

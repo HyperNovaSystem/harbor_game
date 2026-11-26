@@ -78,7 +78,9 @@ describe('determinism', () => {
     expect(a.sim.now()).toBe(b.sim.now())
   })
 
-  it('gives the same port whatever the frame rate: one step to a frame, or seventeen', () => {
+  // 1/15 s is not exact in binary: this holds because the engine counts fixed
+  // steps off the time still owed (engine H-16), so step(n × FIXED_STEP) runs n.
+  it('gives the same port whatever the frame rate: one step to a frame, sixteen, or seventeen', () => {
     // Standing orders on and cranes about due for service, so the rules and the works crew take part.
     const play = (chunk: number) => {
       const h = createHarbor({ seed: 11 })
@@ -91,10 +93,12 @@ describe('determinism', () => {
     // The engine's own tick counter differs with the batching, so compare the entities.
     const state = (h: Harbor): string => hashValue(h.world.snapshot().entities)
     const slow = play(1) // 1×: a step to a frame
-    const fast = play(17) // 64× at 60 fps
+    const fast = play(16) // 64× at 60 fps
+    const ragged = play(17) // a frame that ran long
     const coarse = play(MIN)
     expect(slow.sim.now()).toBe(fast.sim.now())
     expect(state(fast)).toBe(state(slow))
+    expect(state(ragged)).toBe(state(slow))
     expect(state(coarse)).toBe(state(slow))
     expect(slow.port(Ledger).total.repairs).toBeGreaterThan(0) // the standing orders did act
     expect(slow.port(Stats).delivered).toBeGreaterThan(500)

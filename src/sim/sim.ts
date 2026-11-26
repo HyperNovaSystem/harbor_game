@@ -10,7 +10,6 @@ import { entry, type ComponentType, type Entity, type QueryResult, type Rng, typ
 import {
   Berth,
   Charter,
-  Clock,
   Container,
   Crane,
   LOG_LIMIT,
@@ -37,6 +36,7 @@ import {
   type WorkerData,
 } from './components.js'
 import { DRY, DUES_PER_TEU, EXPRESS, INBOUND_STEPS, REEFER, REEFER_SHARE, REP_SMOOTHING, shipClass } from './data.js'
+import { START_STEP } from './time.js'
 
 export interface ShipSpec {
   klass: number
@@ -67,7 +67,12 @@ export interface Sim {
   port<T>(type: ComponentType<T>): T
   /** Mark a port component changed after writing to it. */
   touch<T>(type: ComponentType<T>): void
-  /** The current step of the port clock. */
+  /**
+   * The port clock: steps since midnight of day 1. It is the engine's fixed
+   * step count (`world.time.fixedTick`, snapshotted) from the 06:00 opening,
+   * so inside a step it is that step's number, and between steps the last
+   * one's.
+   */
   now(): number
 
   /** Book money: income keys add to the cash, cost keys take from it. */
@@ -136,7 +141,7 @@ export function createSim(world: World): Sim {
       world.markChanged(sim.portId(), type)
     },
     now() {
-      return sim.port(Clock).step
+      return START_STEP + world.time.fixedTick
     },
 
     post(key, amount) {

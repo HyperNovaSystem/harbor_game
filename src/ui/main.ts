@@ -32,7 +32,7 @@ import { DEFAULT_SEED, createHarborWorld, harborOf, installHarbor, installStage 
 import { startForecast, type Forecast } from '../sim/forecast.js'
 import { runDeputy } from '../sim/pilot.js'
 import { createSaver } from '../sim/saves.js'
-import { STEP_HZ, clockLabel, dayOf } from '../sim/time.js'
+import { MIN, STEP_HZ, clockLabel, dayOf } from '../sim/time.js'
 import { esc, money, must, paint, setClass, shake, text, watchPresses } from './dom.js'
 import { STAGE_W } from './layout.js'
 import { TABS, offersHint, panelViews, renderPipeline, renderTab, type Tab } from './panels.js'
@@ -542,7 +542,8 @@ setInterval(() => {
 
 // For the console and for agents: the same observe → act → step surface the tests use.
 // (Object.create, not a spread: the id lists on `harbor` are live getters.)
-Object.assign(window, { harbor: Object.assign(Object.create(harbor), { bridge: createAgentBridge(world), saver, issue }) })
+// MIN (steps in a port minute) is for scripts that count steps.
+Object.assign(window, { harbor: Object.assign(Object.create(harbor), { bridge: createAgentBridge(world), saver, issue, MIN }) })
 
 world.step(0) // a heartbeat: paint the port before the clock starts
 if (bootNote) toast('warn', bootNote)

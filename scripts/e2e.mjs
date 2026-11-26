@@ -89,7 +89,7 @@ const state = () =>
     }
   })
 /** Advance the port without waiting for wall-clock time. */
-const run = (minutes) => page.evaluate((m) => window.harbor.run(m * 16, 16), minutes)
+const run = (minutes) => page.evaluate((m) => window.harbor.runMinutes(m), minutes)
 const dismiss = () =>
   page.evaluate(() => {
     document.getElementById('modal').hidden = true
@@ -285,7 +285,7 @@ await page.waitForTimeout(600)
 const after = await state()
 check(
   'a reload restores the port where it was',
-  Math.abs(after.now - before.now) < 16 * 60 && after.cranes === before.cranes && after.open === before.open,
+  Math.abs(after.now - before.now) < 60 * (await page.evaluate(() => window.harbor.MIN)) && after.cranes === before.cranes && after.open === before.open,
   `step ${before.now} -> ${after.now}`,
 )
 check('…and says so', after.toasts.some((t) => /Welcome back/.test(t)))
@@ -318,8 +318,13 @@ check('…of which the page draws a few hundred', hub.nodes < 400 && hub.rows <=
 await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 64 }))
 await page.waitForTimeout(3000)
 await shot('07-hub')
-const fast = await page.evaluate(() => ({ faults: /faults/.test(document.getElementById('status-loop').textContent), now: window.harbor.sim.now() }))
-check('it runs at 64× without an engine fault', !fast.faults && fast.now > 6 * 960 + 960)
+const fast = await page.evaluate(() => ({
+  loop: document.getElementById('status-loop').textContent,
+  now: window.harbor.sim.now(),
+  hour: 60 * window.harbor.MIN,
+}))
+// Three seconds at 64× is about three port hours; the hub opened at 06:00.
+check('it runs at 64× without an engine fault', !/faults/.test(fast.loop) && fast.now > 7 * fast.hour, JSON.stringify(fast))
 
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} checks passed`)

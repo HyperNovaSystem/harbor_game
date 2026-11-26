@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   Berth,
   Charter,
-  Clock,
   Gate,
   Labor,
   Ledger,
@@ -25,7 +24,7 @@ describe('founding a port', () => {
     expect(h.warehouseIds).toHaveLength(4)
     expect(h.port(Gate).lanes).toHaveLength(2)
     expect(h.port(Ledger).cash).toBe(START_CASH)
-    expect(h.port(Clock).step).toBe(START_STEP)
+    expect(h.sim.now()).toBe(START_STEP)
     expect(h.port(Labor).idle).toHaveLength(48)
     expect(h.port(Charter).stage).toBe(0)
     expect(h.port(Port).sandbox).toBe(false)

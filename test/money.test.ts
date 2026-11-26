@@ -98,7 +98,10 @@ describe('running costs', () => {
     expect(ledger.yesterday.wages).toBeGreaterThan(0)
     expect(ledger.today.wages).toBeLessThan(ledger.yesterday.wages)
     expect(ledger.total.wages).toBeCloseTo(10 * WAGE_PER_HOUR * 24, 4)
-    expect(ledger.history.length).toBe(25) // opening balance plus one per hour
+    // The books run once a minute, on its seventh step: the new hour's entry
+    // is written a few steps into it.
+    h.run(MIN)
+    expect(h.port(Ledger).history.length).toBe(25) // opening balance plus one per hour
     expect(h.port(Stats).throughput).toHaveLength(24)
     h.run(2 * DAY)
     expect(h.port(Ledger).history).toHaveLength(48)

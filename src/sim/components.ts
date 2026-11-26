@@ -20,14 +20,13 @@ import {
   type DispatchPolicy,
   type WeatherKind,
 } from './data.js'
-import { START_STEP } from './time.js'
 
 /**
  * Bumped whenever a component, or the save's layout, changes shape. Each save
  * records it as its `appVersion`, and a load refuses a save of another
  * format, saying why (saves.ts).
  */
-export const SAVE_FORMAT = 3
+export const SAVE_FORMAT = 4
 
 // ── The port (one entity carries all of these) ──────────────────────────────
 
@@ -70,12 +69,6 @@ export const Port = defineComponent.of<PortData>()('Port', {
     },
   },
 })
-
-export interface ClockData {
-  /** Fixed steps since midnight of day 1 (15 per port minute). */
-  step: number
-}
-export const Clock = defineComponent.of<ClockData>()('Clock', { defaults: { step: START_STEP } })
 
 /** Ledger categories. Income first, then costs; all amounts are positive. */
 export interface Money {
@@ -449,7 +442,7 @@ export const GameOver = defineEvent<{ won: boolean; reason: string }>('GameOver'
 export const REPORTS = [Notice, ShipDeparted, MilestoneReached, GameOver] as const
 
 export const COMPONENTS = [
-  Port, Clock, Ledger, Weather, Labor, Gate, Charter, Stats, Orders, Log,
+  Port, Ledger, Weather, Labor, Gate, Charter, Stats, Orders, Log,
   Berth, Ship, Container, Crane, Worker, Warehouse, Offer,
   OnStage, Listed, Telemetry,
 ] as const

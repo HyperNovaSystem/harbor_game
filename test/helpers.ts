@@ -1,8 +1,11 @@
+import { entry } from '@domecs/core'
 import {
   Berth,
   CRANES_PER_BERTH,
   Container,
   Crane,
+  DRY,
+  HOUR,
   GANG,
   Labor,
   Ledger,
@@ -178,4 +181,18 @@ export function violations(h: Harbor): string[] {
   const stats = h.port(Stats)
   for (const [k, n] of Object.entries(stats)) if (typeof n === 'number' && (n < 0 || !Number.isFinite(n))) bad.push(`stats.${k} is ${n}`)
   return bad
+}
+
+/** Put `n` dry boxes in the warehouses, round robin, cleared through customs an hour ago. */
+export function stockSheds(h: Harbor, n: number): void {
+  const sheds = h.warehouseIds
+  const since = h.sim.now() - HOUR
+  for (let i = 0; i < n; i++) {
+    const shedId = sheds[i % sheds.length]!
+    const box = h.world.spawn([
+      entry(Container, Container.create({ kind: DRY, line: 0, livery: 0, state: 'stored', holder: shedId, slot: 0, since })),
+    ])
+    h.world.getComponent(shedId, Warehouse)!.stock.push(box)
+    h.world.markChanged(shedId, Warehouse)
+  }
 }

@@ -131,8 +131,8 @@ export function createStage(
   /** Boxes whose holder had no element yet; retried next frame. */
   const orphans = new Set<Entity>()
 
-  /** Steps, with the fraction of the step in progress: what a frame should draw. */
-  const drawTime = (): number => sim.now() + world.time.fixedAccumulator / world.time.fixedStep
+  /** Steps, with the fraction of the step in progress (the engine's `alpha`): what a frame should draw. */
+  const drawTime = (): number => sim.now() + world.time.alpha
 
   // Which crane stands where along the quay (0 = nearest), rebuilt once per tick.
   let depthTick = -1

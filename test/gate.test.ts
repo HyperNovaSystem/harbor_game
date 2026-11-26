@@ -3,7 +3,6 @@ import {
   BuildWarehouse,
   CARGO,
   COLD_REFIT_COST,
-  Clock,
   Container,
   DAY,
   EXPRESS,
@@ -39,7 +38,7 @@ import {
   yardCount,
   type Harbor,
 } from '../src/index.js'
-import { berth, cash, census, shed, violations } from './helpers.js'
+import { berth, cash, census, shed, stockSheds, violations } from './helpers.js'
 
 /** A berth with `n` boxes already in the yard and nothing else going on. */
 function yardOf(n: number, extra: Parameters<typeof createHarbor>[0] = {}): Harbor {
@@ -164,8 +163,9 @@ describe('the gate', () => {
 
   it('is shut overnight until the night gate is built', () => {
     const overnight = (night: boolean) => {
-      const h = createHarbor({ scenario: 'bare', workers: 20, warehouses: 2, lanes: 2, stored: 200, nightGate: night })
-      h.port(Clock).step = 23 * HOUR // 23:00
+      const h = createHarbor({ scenario: 'bare', workers: 20, warehouses: 2, lanes: 2, nightGate: night })
+      h.run(23 * HOUR - h.sim.now()) // to 23:00, with nothing in the sheds
+      stockSheds(h, 200)
       h.run(4 * HOUR)
       return h.port(Stats).delivered
     }

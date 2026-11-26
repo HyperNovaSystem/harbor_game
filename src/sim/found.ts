@@ -11,7 +11,6 @@ import { entry, type Entity } from '@domecs/core'
 import {
   Berth,
   Charter,
-  Clock,
   Container,
   Crane,
   Gate,
@@ -120,7 +119,6 @@ export function foundPort(sim: Sim, options: FoundOptions = {}): Entity {
         reputation: o.reputation ?? START_REPUTATION,
       }),
     ),
-    entry(Clock, Clock.create()),
     entry(Ledger, Ledger.create({ cash: o.cash ?? START_CASH })),
     entry(Weather, Weather.create()),
     entry(Labor, Labor.create()),

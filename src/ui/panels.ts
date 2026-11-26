@@ -19,7 +19,6 @@ import {
   Berth,
   COST_KEYS,
   Charter,
-  Clock,
   Crane,
   Focus,
   Gate,
@@ -250,17 +249,21 @@ export function panelViews(harbor: Harbor): ViewDef[] {
     },
   })
 
-  // The top bar: one view per component of the port singleton.
+  // The top bar: one view per component of the port singleton. The clock and
+  // the weather's countdown follow the port's time, which is the engine's step
+  // count rather than a component, so they redraw every frame ('legacy'):
+  // text() and paint() leave the DOM alone until a minute has passed.
   const clock = defineView({
     slot: 'hud',
-    query: [Clock] as const,
+    query: [Port] as const,
+    changedOn: { mode: 'legacy' },
     create: () => {
       const node = el('div', 'hud-item clock')
       node.innerHTML = `<span class="ico"></span><div><b></b><small></small></div>`
       return node
     },
-    update(node, e) {
-      const step = e.Clock.step
+    update(node) {
+      const step = sim.now()
       const night = isNight(step)
       paint(node.firstElementChild!, icon(night ? 'moon' : 'sun'))
       text(node.querySelector('b')!, clockLabel(step))
@@ -271,7 +274,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
   const weather = defineView({
     slot: 'hud',
     query: [Weather] as const,
-    changedOn: { mode: 'explicit', types: [Weather, Clock] },
+    changedOn: { mode: 'legacy' },
     create: () => {
       const node = el('div', 'hud-item weather')
       node.innerHTML = `<span class="ico"></span><div><b></b><small></small></div>`

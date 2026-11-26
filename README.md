@@ -79,13 +79,15 @@ src/ui/    the browser shell: views, panels, artwork
 test/      mechanics, determinism, saves, the DOM, soak, balance, budget
 ```
 
-**The simulation** runs on the engine's `fixed` schedule at 16 steps to the
-port minute. Every deadline is an integer step and every piece of state is a
-component, so a run is a pure function of the seed and the commands issued:
+**The simulation** runs on the engine's `fixed` schedule at 15 steps to the
+port minute, and the port clock is the engine's step count
+(`world.time.fixedTick`). Every deadline is an integer step and every piece of
+state is a component, so a run is a pure function of the seed and the
+commands issued:
 
 - the same seed and orders give the same port, bit for bit;
 - it does not matter how the steps fall into frames — one a frame at 1× or
-  seventeen at 64× (`test/determinism.test.ts`);
+  sixteen at 64× (`test/determinism.test.ts`);
 - a save restored into a freshly built world carries on exactly as the
   original would have;
 - a recorded session replays to the same hash, and a branch run ahead of the
@@ -107,7 +109,7 @@ the engine's bridge:
 ```js
 harbor.bridge.observe().manifest.events   // every command, with its fields
 harbor.issue('BuyCrane', { berth: 1 })    // false, and a toast with the reason, if the port refuses
-harbor.run(60 * 16)                       // an hour of port time, now
+harbor.runMinutes(60)                     // an hour of port time, now
 ```
 
 (`harbor` is on `window` in the running game.)
