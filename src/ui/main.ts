@@ -352,11 +352,19 @@ world.on(MilestoneReached, (e) => {
   if (modalEl.hidden) show()
   else waitingSheets.push(show)
 })
-world.on(GameOver, (e) => {
-  // Pause here, not with SetSpeed: a report reaches its listeners while the engine is delivering
-  // the tick's events, and world.action() would run a tick inside that one, which loses any
-  // command delivered alongside the verdict (engine H-25).
+// A verdict pauses the port at the end of the tick that delivered it. Not by issuing SetSpeed from
+// the listener: a report reaches its listeners while the engine is delivering the tick's events,
+// and world.action() would run a tick inside that one, losing any command delivered with the
+// verdict (engine H-25). Nor with setScale from the listener: a SetSpeed delivered with the
+// verdict is handled after it, and would start the clock again behind the sheet.
+let pauseForVerdict = false
+world.signals.tickEnd.subscribe(() => {
+  if (!pauseForVerdict) return
+  pauseForVerdict = false
   world.setScale(0)
+})
+world.on(GameOver, (e) => {
+  pauseForVerdict = true
   showModal(
     e.won
       ? `<h2>${icon('star')} Hub of the coast</h2><p>${esc(sim.port(Port).name)} has completed its charter on day ${dayOf(sim.now())}.</p>

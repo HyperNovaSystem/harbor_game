@@ -353,22 +353,28 @@ const fast = await page.evaluate(() => ({
 check('it runs at 64× without an engine fault', !/faults/.test(fast.loop) && fast.now > 7 * fast.hour, JSON.stringify(fast))
 
 // The verdict reaches the shell in the same tick as a player's command (the sim emitted it a
-// step before). The shell pauses for it without a tick of its own, so the command is still heard.
+// step before). The shell pauses for it without a tick of its own, so the command is still heard,
+// and after that tick's commands, so a speed sent with the verdict does not start the clock again.
 const verdict = await page.evaluate(() => {
   const h = window.harbor
-  h.world.emit(h.world.lookupEvent('GameOver'), { won: false, reason: 'Closed by the e2e' })
-  const r = h.act(h.world.lookupEvent('FocusBerth'), { index: 1 })
-  return {
-    accepted: r.accepted,
-    reason: r.reason ?? '',
-    scale: h.world.time.scale,
-    sheet: document.querySelector('#modal:not([hidden]) h2')?.textContent ?? '',
+  const withVerdict = (type, payload) => {
+    h.world.emit(h.world.lookupEvent('GameOver'), { won: false, reason: 'Closed by the e2e' })
+    const r = h.act(h.world.lookupEvent(type), payload)
+    return { accepted: r.accepted, reason: r.reason ?? '', scale: h.world.time.scale }
   }
+  const focus = withVerdict('FocusBerth', { index: 1 })
+  const speed = withVerdict('SetSpeed', { scale: 4 })
+  return { focus, speed, sheet: document.querySelector('#modal:not([hidden]) h2')?.textContent ?? '' }
 })
 check(
   'a command in the tick the game ends is still heard, and the port pauses',
-  verdict.accepted && verdict.scale === 0 && /Closed by the e2e/.test(verdict.sheet),
+  verdict.focus.accepted && verdict.focus.scale === 0 && /Closed by the e2e/.test(verdict.sheet),
   JSON.stringify(verdict),
+)
+check(
+  '…and a speed sent in that tick does not start the clock behind the sheet',
+  verdict.speed.accepted && verdict.speed.scale === 0,
+  JSON.stringify(verdict.speed),
 )
 
 const passed = results.filter(Boolean).length
