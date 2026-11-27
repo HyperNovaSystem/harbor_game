@@ -93,7 +93,7 @@ import {
   type MilestoneGoals,
   type WeatherKind,
 } from './data.js'
-import { isOver, type Sim } from './sim.js'
+import { isOver, spoiled, type Sim } from './sim.js'
 import { DAY, HOUR, MIN, STEP_HZ, hourOfDay, spanLabel } from './time.js'
 import { placeSlot, topSlots } from './yard.js'
 
@@ -124,6 +124,18 @@ function perMinute(times: number, first: number): { rateHz: number; phase: numbe
 }
 
 const money = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`
+
+/**
+ * A charter ship has missed her charter: she sailed late, gave up waiting,
+ * or was turned away. The offer said "−penalty if not", whichever way she
+ * goes; `how` finishes the notice's sentence. A ship still in the world
+ * passes `id`, so the toast can point at her.
+ */
+export function missCharter(sim: Sim, ship: ShipData, how: string, id?: Entity): void {
+  sim.post('penalties', ship.charterPenalty)
+  sim.rateService(MARK_DIVERTED)
+  sim.notice('bad', `Charter missed: ${ship.name} ${how}. Penalty ${money(ship.charterPenalty)}.`, id)
+}
 
 export function registerSystems(sim: Sim): void {
   const { world } = sim
@@ -281,10 +293,8 @@ export function registerSystems(sim: Sim): void {
         sim.rateService(MARK_ON_TIME)
         sim.notice('good', `Charter met: ${ship.name} cleared in time. Bonus ${money(ship.charterBonus)}.`, id)
       } else {
-        sim.post('penalties', ship.charterPenalty)
         payout -= ship.charterPenalty
-        sim.rateService(MARK_DIVERTED)
-        sim.notice('bad', `Charter missed: ${ship.name} sailed late. Penalty ${money(ship.charterPenalty)}.`, id)
+        missCharter(sim, ship, 'sailed late', id)
       }
     } else if (late > 0) {
       sim.notice('warn', `${ship.name} sailed ${spanLabel(late)} late. Demurrage ${money(ship.dues - payout)}.`, id)
@@ -298,6 +308,8 @@ export function registerSystems(sim: Sim): void {
     const now = sim.now()
     const port = sim.port(Port)
     const weather = sim.port(Weather)
+    // A storm closes the roadstead to ships starting to move: dispatch waits for it and nobody
+    // casts off. One already docking or undocking finishes, as a ship mid-manoeuvre would.
     const storm = weather.kind === 'storm'
     for (const e of sim.ships.entities) {
       const ship = e.Ship
@@ -313,14 +325,17 @@ export function registerSystems(sim: Sim): void {
           sim.touch(Stats)
           if (ship.charter) sim.notice('info', `Charter ship ${ship.name} has dropped anchor.`, e.id)
           break
-        case 'anchored':
+        case 'anchored': {
           if (port.sandbox || sim.waited(ship) <= PATIENCE * ship.laytime) break
+          const how = 'gave up waiting and sailed for a rival port'
+          if (ship.charter) missCharter(sim, ship, how)
+          else sim.notice('bad', `${ship.name} ${how}.`)
           sim.removeShip(e.id)
           sim.rateService(MARK_DIVERTED)
           sim.port(Stats).diverted += 1
           sim.touch(Stats)
-          sim.notice('bad', `${ship.name} gave up waiting and sailed for a rival port.`)
           break
+        }
         case 'docking':
           if (now < ship.until) break
           ship.state = 'berthed'
@@ -555,7 +570,7 @@ export function registerSystems(sim: Sim): void {
   /** A box leaves the port: fee in (unless it spoiled), entity gone. */
   const deliver = (boxId: Entity, box: ContainerData, now: number): void => {
     const stats = sim.port(Stats)
-    if (box.spoilAt > 0 && now > box.spoilAt) {
+    if (spoiled(box, now)) {
       stats.spoiled += 1
       stats.hourSpoiled += 1
       sim.addReputation(REP_SPOILED)
@@ -698,7 +713,8 @@ export function registerSystems(sim: Sim): void {
             box.state = 'stored'
             box.holder = worker.dest
             box.since = now
-            if (shed.cold) box.spoilAt = 0
+            // Cold keeps a reefer fresh from here on; one that spoiled on the way stays spoiled.
+            if (shed.cold && !spoiled(box, now)) box.spoilAt = 0
             world.markChanged(boxId, Container)
             stats.stored += 1
             sim.touch(Stats)

@@ -34,6 +34,7 @@ import {
 } from '../sim/components.js'
 import { CRANE_TIER_NAME, LINES, WEATHER_LABEL, cargo, shipClass } from '../sim/data.js'
 import type { Harbor } from '../sim/harbor.js'
+import { spoiled } from '../sim/sim.js'
 import { MIN, hourOfDay, spanLabel } from '../sim/time.js'
 import { el, esc, setClass, setData, setVar } from './dom.js'
 import {
@@ -380,8 +381,13 @@ export function createStage(
     const box = world.getComponent(id, Container)
     if (box) {
       const kind = cargo(box.kind)
-      const perishing = box.spoilAt > 0 ? `<br>spoils in ${spanLabel(box.spoilAt - sim.now())}` : ''
-      return `<b>${kind.name} box</b> · ${LINES[box.line % LINES.length]!.name}<br>${box.state} for ${spanLabel(sim.now() - box.since)} · fee $${kind.fee}${perishing}`
+      const now = sim.now()
+      const perishing = spoiled(box, now)
+        ? '<br><span class="bad">spoiled: the gate will take no fee</span>'
+        : box.spoilAt > 0
+          ? `<br>spoils in ${spanLabel(box.spoilAt - now)}`
+          : ''
+      return `<b>${kind.name} box</b> · ${LINES[box.line % LINES.length]!.name}<br>${box.state} for ${spanLabel(now - box.since)} · fee $${kind.fee}${perishing}`
     }
     const worker = world.getComponent(id, Worker)
     if (worker) return worker.job === 'gang' ? '<b>Docker</b><br>crane gang' : '<b>Straddle carrier</b><br>yard to sheds'

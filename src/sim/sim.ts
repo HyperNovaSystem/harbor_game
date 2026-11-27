@@ -279,3 +279,12 @@ export function isOver(sim: Sim): boolean {
   const charter = sim.port(Charter)
   return charter.lost !== ''
 }
+
+/**
+ * Whether a box has spoiled by `now`: a reefer past its deadline. Cold
+ * keeps a fresh reefer from spoiling, but cannot undo it, so a spoiled box
+ * keeps its deadline wherever it goes and the gate still knows.
+ */
+export function spoiled(box: ContainerData, now: number): boolean {
+  return box.spoilAt > 0 && now > box.spoilAt
+}

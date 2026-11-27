@@ -94,7 +94,8 @@ import {
   warehouseCost,
   type DispatchPolicy,
 } from './data.js'
-import { simOf, type Sim } from './sim.js'
+import { simOf, spoiled, type Sim } from './sim.js'
+import { missCharter } from './systems.js'
 import { MIN } from './time.js'
 import { atRest, cannotAfford, releaseGang, rushRepair, serviceCrane } from './works.js'
 import { emptyYard, resizeYard } from './yard.js'
@@ -215,16 +216,17 @@ export const AssignBerth = command<{ ship: Entity; berth: number }>('AssignBerth
 })
 
 export const TurnAway = command<{ ship: Entity }>('TurnAway', {
-  description: 'Send a ship at anchor to another port. Costs a little reputation; a ship left to give up costs more.',
+  description:
+    'Send a ship at anchor to another port. Costs a little reputation (a ship left to give up costs more); a charter ship also costs her penalty.',
   schema: { fields: { ship: shipId('A ship at anchor.') } },
   handle(sim, { ship: id }) {
     const ship = waitingShip(sim, id)
     if (!ship) return refuse('Only a ship still waiting can be turned away.')
-    const name = ship.name
+    if (ship.charter) missCharter(sim, ship, 'was turned away')
+    else sim.notice('warn', `${ship.name} was turned away.`)
     sim.removeShip(id)
     sim.rateService(MARK_TURNED_AWAY)
     sim.port(Stats).turnedAway += 1
-    sim.notice('warn', `${name} was turned away.`)
   },
 })
 
@@ -402,10 +404,11 @@ export const RefitWarehouse = command<{ warehouse: Entity }>('RefitWarehouse', {
     if (unpaid) return unpaid
     shed.cold = true
     sim.world.markChanged(id, Warehouse)
-    // Whatever is already inside stops spoiling from now on.
+    // Whatever inside is still fresh stops spoiling from now on; what has spoiled stays spoiled.
+    const now = sim.now()
     for (const boxId of shed.stock) {
       const box = sim.world.getComponent(boxId, Container)
-      if (box && box.kind === REEFER && box.spoilAt > 0) {
+      if (box && box.kind === REEFER && box.spoilAt > 0 && !spoiled(box, now)) {
         box.spoilAt = 0
         sim.world.markChanged(boxId, Container)
       }

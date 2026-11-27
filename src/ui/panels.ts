@@ -189,7 +189,7 @@ export function panelViews(harbor: Harbor): ViewDef[] {
       paint(
         acts!,
         `<span class="hint">Promise berth</span>${fits || '<span class="hint">none deep enough</span>'}
-        <button class="chip danger" ${cmd('TurnAway', { ship: e.id })}>Turn away</button>`,
+        <button class="chip danger" ${cmd('TurnAway', { ship: e.id })}>Turn away${ship.charter && ship.charterPenalty > 0 ? ` · ${money(-ship.charterPenalty)}` : ''}</button>`,
       )
     },
   })

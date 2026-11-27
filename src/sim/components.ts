@@ -283,7 +283,10 @@ export interface ContainerData {
   /** Deck slot aboard, yard slot ashore. */
   slot: number
   since: number
-  /** Step at which a reefer spoils; 0 = no deadline (not perishable, or in a cold store). */
+  /**
+   * Step after which a reefer has spoiled; 0 = no deadline (not perishable,
+   * or it reached cold storage in time). A spoiled box keeps its deadline.
+   */
   spoilAt: number
 }
 export const Container = defineComponent.of<ContainerData>()('Container', {

@@ -108,6 +108,36 @@ describe('carriers and sheds', () => {
     for (const id of boxes) expect(h.world.getComponent(id, Container)!.spoilAt).toBe(0)
   })
 
+  it('but a cold store cannot save a reefer that spoiled on the way to it', () => {
+    const h = yardOf(3, { stage: 2, cash: 500_000 })
+    const boxes = setKind(h, REEFER)
+    const deadline = h.sim.now() + 1 // gone before any carrier reaches it
+    for (const id of boxes) h.world.getComponent(id, Container)!.spoilAt = deadline
+    h.act(BuildWarehouse, { cold: true })
+    h.run(HOUR)
+    expect(shed(h, h.warehouseIds[0]!).stock).toHaveLength(3)
+    for (const id of boxes) expect(h.world.getComponent(id, Container)!.spoilAt).toBe(deadline)
+    h.act(UpgradeGate, { what: 'lane' })
+    h.run(HOUR)
+    expect(h.port(Stats).delivered).toBe(3)
+    expect(h.port(Stats).spoiled).toBe(3)
+    expect(h.port(Ledger).total.fees).toBe(0)
+  })
+
+  it('a cold refit stops the clock for the reefers inside still fresh, not for those already spoiled', () => {
+    const h = yardOf(4, { stage: 2, cash: 500_000 })
+    const boxes = setKind(h, REEFER)
+    const soon = h.sim.now() + MIN
+    const later = h.sim.now() + 10 * HOUR
+    boxes.forEach((id, i) => (h.world.getComponent(id, Container)!.spoilAt = i < 2 ? soon : later))
+    h.act(BuildWarehouse, {}) // warm: the clocks keep running inside
+    h.run(HOUR)
+    const [warm] = h.warehouseIds
+    expect(shed(h, warm!).stock).toHaveLength(4)
+    expect(h.act(RefitWarehouse, { warehouse: warm! }).accepted).toBe(true)
+    expect(boxes.map((id) => h.world.getComponent(id, Container)!.spoilAt)).toEqual([soon, soon, 0, 0])
+  })
+
   it('clear urgent cargo first when the standing order says so', () => {
     const firstHauled = (reeferFirst: boolean) => {
       const h = yardOf(12, { workers: GANG + 1 })

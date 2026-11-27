@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { validateEventPayload, type Entity } from '@domecs/core'
-import { mountDOM } from '@domecs/dom'
+import { entityOf, mountDOM } from '@domecs/dom'
 import {
   Berth,
   Charter,
   Container,
+  Focus,
   FocusBerth,
   GANG,
   HOUR,
@@ -13,6 +14,7 @@ import {
   MIN,
   OnStage,
   Port,
+  REEFER,
   STAGE_PANAMAX,
   Ship,
   Telemetry,
@@ -161,9 +163,43 @@ describe('the stage', () => {
     expect(stage.classList.contains('moon-up')).toBe(true)
     expect(stage.classList.contains('sun-up')).toBe(false)
   })
+
+  it("says in a reefer's tip when it spoils, or that it has", () => {
+    const page = open({ scenario: 'bare', berths: [1], cranes: [1], workers: GANG, ships: [{ teu: 8 }] })
+    const { h, $ } = page
+    until(h, () => h.world.getComponent(h.shipIds[0]!, Ship)!.state === 'berthed')
+    const node = $('#stage .deck .box')[0]!
+    const box = h.world.getComponent(entityOf(node)!, Container)!
+    box.kind = REEFER
+    const tip = (): string => {
+      node.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+      return $('#stage .tip')[0]!.textContent ?? ''
+    }
+    box.spoilAt = h.sim.now() + 2 * HOUR
+    expect(tip()).toMatch(/spoils in 2h 00m/)
+    box.spoilAt = h.sim.now() - MIN
+    expect(tip()).toMatch(/spoiled/)
+    expect(tip()).not.toMatch(/spoils in/)
+  })
 })
 
 describe('the panels', () => {
+  it("put a charter ship's penalty on her Turn away", () => {
+    // No crane, so both ships wait at anchor with their rows open to orders.
+    const page = open({ scenario: 'bare', berths: [1], cranes: [0], ships: [{ teu: 8 }, { teu: 8, charter: true }] })
+    const { h, $ } = page
+    const [plain, charter] = h.shipIds
+    h.world.getComponent(charter!, Ship)!.charterPenalty = 1_400
+    const turnAway = (id: Entity): string => {
+      h.world.setResource(Focus, { ...h.world.getResource(Focus)!, selected: id })
+      h.run(MIN)
+      const row = $('#roadstead .ship-row').find((r) => r.dataset.select === String(id))!
+      return row.querySelector('.acts .danger')!.textContent!.trim()
+    }
+    expect(turnAway(plain!)).toBe('Turn away')
+    expect(turnAway(charter!)).toBe('Turn away · −$1,400')
+  })
+
   it('list waiting ships in queue order and berths along the quay', () => {
     const page = open({
       scenario: 'bare', sandbox: true, berths: [1, 2, 0], cranes: [1, 1],

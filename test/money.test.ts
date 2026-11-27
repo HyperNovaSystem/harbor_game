@@ -19,12 +19,14 @@ import {
   ON_TIME_BONUS,
   OVERDRAFT_LIMIT,
   Offer,
+  PATIENCE,
   Port,
   REP_MILESTONE,
   REP_SMOOTHING,
   SHIP_CLASSES,
   ShipDeparted,
   Stats,
+  TurnAway,
   WAGE_PER_HOUR,
   WAREHOUSE_UPKEEP_PER_HOUR,
   anchorageLimit,
@@ -234,6 +236,41 @@ describe('rush charters', () => {
     expect(h.shipIds).toHaveLength(0)
     expect(h.port(Ledger).total.charters).toBe(0)
     expect(h.port(Ledger).total.penalties).toBeGreaterThanOrEqual(offer.penalty)
+  })
+
+  // The offer reads "+bonus if met · −penalty if not": a charter ship that leaves unserved has
+  // not been met, whichever way she goes.
+  const anchoredCharter = () => {
+    // No crane on the quay, so nobody sends her to the berth: she waits at anchor.
+    const h = createHarbor({ scenario: 'bare', stage: 1, berths: [1], cranes: [0] })
+    for (let i = 0; i < 60 && offerOf(h).length === 0; i++) h.run(30 * MIN)
+    const [offerId] = offerOf(h)
+    const offer = { ...h.world.getComponent(offerId!, Offer)! }
+    expect(offer.penalty).toBeGreaterThan(0)
+    h.act(AnswerOffer, { offer: offerId!, accept: true })
+    const id = h.shipIds[0]!
+    h.run(HOUR)
+    expect(ship(h, id).state).toBe('anchored')
+    return { h, id, offer }
+  }
+
+  it('cost the penalty when the ship is turned away', () => {
+    const { h, id, offer } = anchoredCharter()
+    const before = cash(h)
+    expect(h.act(TurnAway, { ship: id }).accepted).toBe(true)
+    expect(h.shipIds).toHaveLength(0)
+    expect(h.port(Ledger).total.penalties).toBe(offer.penalty)
+    expect(cash(h)).toBe(before - offer.penalty)
+  })
+
+  it('cost the penalty when the ship gives up waiting', () => {
+    const { h, id, offer } = anchoredCharter()
+    const s = ship(h, id)
+    s.anchoredAt -= PATIENCE * s.laytime // she has waited as long as she ever will
+    h.run(MIN)
+    expect(h.shipIds).toHaveLength(0)
+    expect(h.port(Stats).diverted).toBe(1)
+    expect(h.port(Ledger).total.penalties).toBe(offer.penalty)
   })
 
   it('declined, simply go away', () => {
