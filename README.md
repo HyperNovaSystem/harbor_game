@@ -12,7 +12,7 @@ berths, sheds, staff and the gate, and work through a four-milestone charter
 from a two-berth feeder port to the hub of the coast.
 
 ```sh
-npm install     # expects the engine checked out beside this repo, at ../domecs (3.0.0: main)
+npm install     # expects the engine checked out beside this repo, at ../domecs (v3.0.0)
 npm run dev     # play
 npm test        # typecheck, then the test suite (about a minute)
 npm run build

@@ -24,10 +24,11 @@ concurrency:
 
 env:
   # The domecs commit the @domecs/* file: deps are built against. Bump deliberately.
-  # This is main at 3.0.0 (the merge of PR #30; not tagged, not on npm): the game
-  # needs 3.0's commands with verdicts, fixed-step clock, save codecs and headers,
-  # and @domecs/dom's paint, on top of 2.x's RNG streams, branches and rules.
-  DOMECS_REF: 82b656c4d95c03ff8579cecfff6b2c413cf75f7a
+  # This is the v3.0.0 tag (not on npm; its packages are those of PR #30's merge,
+  # 82b656c, with docs after): the game needs 3.0's commands with verdicts,
+  # fixed-step clock, save codecs and headers, and @domecs/dom's paint, on top of
+  # 2.x's RNG streams, branches and rules.
+  DOMECS_REF: d09c2bbd0e9f818131dabef730d710f8ea69e8a9
 
 jobs:
   build:
