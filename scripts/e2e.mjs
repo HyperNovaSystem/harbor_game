@@ -337,10 +337,10 @@ const hub = await page.evaluate(() => ({
   ships: window.harbor.shipIds.length,
   boxes: window.harbor.containerIds.length,
   rows: document.querySelectorAll('#roadstead .ship-row').length,
-  nodes: document.querySelectorAll('#stage [data-eid]').length,
+  nodes: document.querySelectorAll('#stage [data-entity]').length,
 }))
 check('New → Hub sandbox founds the 20,000-entity port', hub.ships >= 190 && hub.boxes > 15_000, JSON.stringify(hub))
-check('…of which the page draws a few hundred', hub.nodes < 400 && hub.rows <= 24)
+check('…of which the page draws a few hundred', hub.nodes > 40 && hub.nodes < 400 && hub.rows <= 24, JSON.stringify(hub))
 await page.evaluate(() => window.harbor.issue('SetSpeed', { scale: 64 }))
 await page.waitForTimeout(3000)
 await shot('07-hub')
@@ -351,6 +351,25 @@ const fast = await page.evaluate(() => ({
 }))
 // Three seconds at 64× is about three port hours; the hub opened at 06:00.
 check('it runs at 64× without an engine fault', !/faults/.test(fast.loop) && fast.now > 7 * fast.hour, JSON.stringify(fast))
+
+// The verdict reaches the shell in the same tick as a player's command (the sim emitted it a
+// step before). The shell pauses for it without a tick of its own, so the command is still heard.
+const verdict = await page.evaluate(() => {
+  const h = window.harbor
+  h.world.emit(h.world.lookupEvent('GameOver'), { won: false, reason: 'Closed by the e2e' })
+  const r = h.act(h.world.lookupEvent('FocusBerth'), { index: 1 })
+  return {
+    accepted: r.accepted,
+    reason: r.reason ?? '',
+    scale: h.world.time.scale,
+    sheet: document.querySelector('#modal:not([hidden]) h2')?.textContent ?? '',
+  }
+})
+check(
+  'a command in the tick the game ends is still heard, and the port pauses',
+  verdict.accepted && verdict.scale === 0 && /Closed by the e2e/.test(verdict.sheet),
+  JSON.stringify(verdict),
+)
 
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} checks passed`)

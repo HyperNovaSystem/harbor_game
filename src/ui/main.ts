@@ -353,7 +353,10 @@ world.on(MilestoneReached, (e) => {
   else waitingSheets.push(show)
 })
 world.on(GameOver, (e) => {
-  issue('SetSpeed', { scale: 0 })
+  // Pause here, not with SetSpeed: a report reaches its listeners while the engine is delivering
+  // the tick's events, and world.action() would run a tick inside that one, which loses any
+  // command delivered alongside the verdict (engine H-25).
+  world.setScale(0)
   showModal(
     e.won
       ? `<h2>${icon('star')} Hub of the coast</h2><p>${esc(sim.port(Port).name)} has completed its charter on day ${dayOf(sim.now())}.</p>
