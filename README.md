@@ -16,7 +16,7 @@ npm install     # expects the engine checked out beside this repo, at ../domecs 
 npm run dev     # play
 npm test        # typecheck, then the test suite (about a minute)
 npm run build
-npm run e2e     # build, then 34 checks of the real page in headless Chromium
+npm run e2e     # build, then 35 checks of the real page in headless Chromium
 npm run balance # day-by-day read-out of the career, for tuning src/sim/data.ts
 ```
 
@@ -42,8 +42,12 @@ A ship's **laytime** runs from the moment she drops anchor. Clear her inside
 it for her dues plus a quarter; after it, demurrage by the hour. A ship left
 at anchor for twice her laytime sails for a rival port. **Reputation** is a
 running score of recent service and decides how many ships the lines send.
-Storms stow the cranes and close the roadstead (and stop the laytime
-clocks); rain and fog slow things down.
+Storms stow the cranes and close the roadstead: no ship is sent to a berth
+and none casts off until the storm passes, though one already docking or
+undocking finishes, and arrivals slow to a quarter and drop anchor. Laytime
+clocks stop for a storm; rain and fog slow things down. A charter ship pays
+her bonus if she is cleared inside her window, and her penalty if she is not,
+whether she sails late, gives up waiting or is turned away.
 
 The **Charter** tab lists what the next milestone asks for and what it opens:
 bigger ships and deeper berths, faster cranes, rush charters, the cold chain,

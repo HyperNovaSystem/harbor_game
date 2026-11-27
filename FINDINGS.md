@@ -20,10 +20,11 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.
 - **The browser check is not part of `npm test`.** `npm run e2e` drives the
-  built game in headless Chromium through 34 checks: buttons, refusals, berth
+  built game in headless Chromium through 35 checks: buttons, refusals, berth
   promises, hotkeys, clicks at the speed of a hand and keyboard focus while
   the panel repaints at 64×, tooltips, the outlook, save and reload, an
-  autosave from the 0.1 build, the deputy, and a new hub port at 64×. It needs a Chromium that
+  autosave from the 0.1 build, the deputy, a new hub port at 64×, and a
+  command sent in the tick the game ends. It needs a Chromium that
   `playwright-core` can find, so it is a separate script. The Pages workflow
   runs neither it nor the unit tests; it only builds.
 
@@ -67,6 +68,40 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
 
 ## Resolved
 
+The first five entries were found by a local Codex review (`codex review`)
+of the 3.0 branch on 2026-11-27; each fix has a test that failed first.
+
+- **A command sent in the tick the game ended was lost** (fixed 2026-11-27).
+  The game-over sheet paused the port by issuing `SetSpeed` through
+  `world.action()` from its `GameOver` listener. Listeners run while the
+  engine delivers a tick's events, so that started a tick inside the tick,
+  and a command delivered with the verdict was refused as "its handler
+  system … is disabled or removed". The listener now calls
+  `world.setScale(0)`, and `npm run e2e` sends a command in the tick the game
+  ends. The engine should refuse such a call (engine H-25).
+- **A charter ship could leave without paying her penalty** (fixed
+  2026-11-27). The offer reads "−penalty if not", but only a ship that sailed
+  late paid it; one turned away, or one that gave up waiting, cost nothing
+  extra. All three now go through `missCharter` (the penalty, a mark against
+  the service, a notice saying how), and a charter ship's Turn away button
+  shows the penalty.
+- **A cold store brought spoiled reefers back** (fixed 2026-11-27). Arriving
+  at a cold store, or being in a shed when it was refitted, cleared a reefer's
+  deadline even when it had already passed, so the gate took the full fee
+  and counted nothing spoiled. Cold now stops only the clocks still running;
+  a spoiled box keeps its deadline, and its tooltip says it has spoiled (it
+  read "spoils in 0m").
+- **A check in `npm run e2e` could not fail** (fixed 2026-11-27). The hub's
+  node count still looked for `data-eid` after the stage moved to the
+  engine's `data-entity`, so it counted nothing and "fewer than 400" always
+  held. It counts `data-entity` and asks for more than 40 (it finds 100).
+- **Storms do not stop ships already moving** (settled 2026-11-27, as
+  designed). The review read "the roadstead is closed" as stopping every
+  movement. A storm stops ships from starting to move: none is sent to a
+  berth and none casts off until it passes. A ship already docking or
+  undocking finishes, as one in the middle of a manoeuvre would, and
+  arrivals go on at a quarter of the rate and anchor. The README now says
+  so.
 - **An outlook outlived a Load** (fixed 2026-11-26). The Books tab kept the
   forecast made of the port before the load, and one still being worked out
   went on stepping branches of the old snapshot. The engine's
