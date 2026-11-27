@@ -353,18 +353,25 @@ const fast = await page.evaluate(() => ({
 check('it runs at 64× without an engine fault', !/faults/.test(fast.loop) && fast.now > 7 * fast.hour, JSON.stringify(fast))
 
 // The verdict reaches the shell in the same tick as a player's command (the sim emitted it a
-// step before). The shell pauses for it without a tick of its own, so the command is still heard,
-// and after that tick's commands, so a speed sent with the verdict does not start the clock again.
+// step before). The shell pauses for it without a tick of its own, so the command is still heard;
+// at once, so no step of the frame that brings it runs past the closing time on the sheet; and
+// again once the tick's commands have run, so a speed sent with the verdict cannot restart it.
 const verdict = await page.evaluate(() => {
   const h = window.harbor
+  const over = () => h.world.emit(h.world.lookupEvent('GameOver'), { won: false, reason: 'Closed by the e2e' })
   const withVerdict = (type, payload) => {
-    h.world.emit(h.world.lookupEvent('GameOver'), { won: false, reason: 'Closed by the e2e' })
+    over()
     const r = h.act(h.world.lookupEvent(type), payload)
     return { accepted: r.accepted, reason: r.reason ?? '', scale: h.world.time.scale }
   }
   const focus = withVerdict('FocusBerth', { index: 1 })
   const speed = withVerdict('SetSpeed', { scale: 4 })
-  return { focus, speed, sheet: document.querySelector('#modal:not([hidden]) h2')?.textContent ?? '' }
+  h.world.setScale(16)
+  const before = h.world.time.fixedTick
+  over()
+  h.world.step(0.1) // a frame with steps due: 1.6 port seconds at 16×
+  const frame = { steps: h.world.time.fixedTick - before, scale: h.world.time.scale }
+  return { focus, speed, frame, sheet: document.querySelector('#modal:not([hidden]) h2')?.textContent ?? '' }
 })
 check(
   'a command in the tick the game ends is still heard, and the port pauses',
@@ -375,6 +382,11 @@ check(
   '…and a speed sent in that tick does not start the clock behind the sheet',
   verdict.speed.accepted && verdict.speed.scale === 0,
   JSON.stringify(verdict.speed),
+)
+check(
+  '…and no step of the frame that brings the verdict runs past it',
+  verdict.frame.steps === 0 && verdict.frame.scale === 0,
+  JSON.stringify(verdict.frame),
 )
 
 const passed = results.filter(Boolean).length

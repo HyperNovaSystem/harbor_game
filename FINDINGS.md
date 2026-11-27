@@ -20,11 +20,12 @@ Engine deficiencies are in `../domecs/doc/FINDINGS_harbor.md`.
   Safari are untried. The narrow-screen layout (below 1040 px) stacks the
   columns and has not been used on a phone.
 - **The browser check is not part of `npm test`.** `npm run e2e` drives the
-  built game in headless Chromium through 36 checks: buttons, refusals, berth
+  built game in headless Chromium through 37 checks: buttons, refusals, berth
   promises, hotkeys, clicks at the speed of a hand and keyboard focus while
   the panel repaints at 64×, tooltips, the outlook, save and reload, an
-  autosave from the 0.1 build, the deputy, a new hub port at 64×, and a
-  command and a speed sent in the tick the game ends. It needs a Chromium that
+  autosave from the 0.1 build, the deputy, a new hub port at 64×, and the
+  tick the game ends (a command and a speed sent in it, the steps of its
+  frame). It needs a Chromium that
   `playwright-core` can find, so it is a separate script. The Pages workflow
   runs neither it nor the unit tests; it only builds. Its 64× check counts
   port time over three wall-clock seconds, so a busy machine can fail it: it
@@ -80,12 +81,13 @@ of the 3.0 branch on 2026-11-27; each fix has a test that failed first.
   `world.action()` from its `GameOver` listener. Listeners run while the
   engine delivers a tick's events, so that started a tick inside the tick,
   and a command delivered with the verdict was refused as "its handler
-  system … is disabled or removed". The listener now only flags the pause,
-  and a `tickEnd` subscriber calls `world.setScale(0)` once the tick's
-  commands have run: pausing from the listener itself let a `SetSpeed`
-  delivered with the verdict start the clock again behind the sheet (the
-  review's second pass). `npm run e2e` sends a command, and a speed, in the
-  tick the game ends. The engine should refuse such a call (engine H-25).
+  system … is disabled or removed". The listener now pauses with
+  `world.setScale(0)`, so none of the steps due in that frame run past the
+  closing time the sheet shows, and a `tickEnd` subscriber pauses again once
+  the tick's commands have run, since a `SetSpeed` delivered with the verdict
+  would otherwise start the clock again behind the sheet (the review's second
+  and third passes). `npm run e2e` checks all three. The engine should refuse
+  such a call (engine H-25).
 - **A charter ship could leave without paying her penalty** (fixed
   2026-11-27). The offer reads "−penalty if not", but only a ship that sailed
   late paid it; one turned away, or one that gave up waiting, cost nothing

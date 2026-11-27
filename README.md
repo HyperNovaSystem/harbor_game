@@ -16,7 +16,7 @@ npm install     # expects the engine checked out beside this repo, at ../domecs 
 npm run dev     # play
 npm test        # typecheck, then the test suite (about a minute)
 npm run build
-npm run e2e     # build, then 36 checks of the real page in headless Chromium
+npm run e2e     # build, then 37 checks of the real page in headless Chromium
 npm run balance # day-by-day read-out of the career, for tuning src/sim/data.ts
 ```
 

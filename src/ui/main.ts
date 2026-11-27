@@ -352,11 +352,12 @@ world.on(MilestoneReached, (e) => {
   if (modalEl.hidden) show()
   else waitingSheets.push(show)
 })
-// A verdict pauses the port at the end of the tick that delivered it. Not by issuing SetSpeed from
-// the listener: a report reaches its listeners while the engine is delivering the tick's events,
-// and world.action() would run a tick inside that one, losing any command delivered with the
-// verdict (engine H-25). Nor with setScale from the listener: a SetSpeed delivered with the
-// verdict is handled after it, and would start the clock again behind the sheet.
+// A verdict pauses the port twice, and never by issuing SetSpeed: a report reaches its listeners
+// while the engine is delivering the tick's events, and world.action() would run a tick inside
+// that one, losing any command delivered with the verdict (engine H-25). The listener pauses at
+// once, so none of the fixed steps due in this frame run past the closing time the sheet shows
+// (they run after the events are delivered, and only if the scale is not 0). The end of the tick
+// pauses again, as a SetSpeed delivered with the verdict is handled after the listener.
 let pauseForVerdict = false
 world.signals.tickEnd.subscribe(() => {
   if (!pauseForVerdict) return
@@ -364,6 +365,7 @@ world.signals.tickEnd.subscribe(() => {
   world.setScale(0)
 })
 world.on(GameOver, (e) => {
+  world.setScale(0)
   pauseForVerdict = true
   showModal(
     e.won
